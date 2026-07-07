@@ -1,0 +1,87 @@
+# Issue 06: Excerpt sanitizer and secret redaction
+
+## Title
+
+Implement excerpt sanitizer and secret redaction (`report/sanitize.ts`)
+
+## Summary
+
+Implement the security-critical sanitization pipeline from DESIGN.md §14.4 used by all
+renderers, signal evidence, and the LLM prompt path.
+
+## Context
+
+Every excerpt originates from attacker-controlled text (DESIGN §5 B1). This module is
+the single choke point preventing ANSI/markdown/HTML injection (threat T5) and secret
+leakage (T6). It must exist before any signal emits evidence.
+
+## Scope
+
+- `src/core/report/sanitize.ts`
+- Property/injection-corpus tests
+
+## Detailed Requirements
+
+All character classes below are written as escape sequences; source code must use the
+escape forms, never literal control bytes.
+
+1. Export `sanitizeExcerpt(raw: string, opts?: { maxLen?: number }): string` applying,
+   in order:
+   a. strip HTML comments (`/<!--[\s\S]*?-->/g`, plus a trailing unclosed `<!--…` tail)
+      — DESIGN §7.4 requires comments retained in bodies but stripped from display
+   b. strip control chars except `\n` and `\t`: `/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g`
+   c. strip ANSI escapes: `/\x1b\[[0-9;?]*[ -\/]*[@-~]/g` plus any remaining lone `\x1b`
+   d. strip zero-width and bidi-control chars (escape forms):
+      `/[\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/gu`
+   e. collapse whitespace runs (>2 consecutive newlines → 2; tab/space runs → single
+      space, preserving single newlines)
+   f. **redact secret-shaped substrings** with `[redacted]`: `sk-[A-Za-z0-9]{16,}`,
+      `ghp_[A-Za-z0-9]{16,}`, `github_pat_\w{16,}`, `Bearer\s+[A-Za-z0-9._-]{16,}`,
+      `AKIA[0-9A-Z]{16}` — redaction runs **before** any truncation so a secret can
+      never be split by the length cap into an unredacted fragment
+   g. cap the final string at `maxLen` (default 240) **including** the appended `…`
+      when truncated (output length ≤ maxLen always; schema invariant DESIGN §6)
+2. Export `fenceForMarkdown(excerpt: string): string` — wraps in a backtick fence one
+   longer than the longest backtick run inside (minimum 3), fence on its own lines.
+3. Export `stripForPrompt(raw: string, maxLen: number): string` — steps a–d + **f**
+   (secret redaction applies to prompt-bound text too; DESIGN §15.2 T6), then length
+   cap; preserves newlines and does not collapse whitespace (prompt fidelity); no
+   markdown fencing (issue 26 wraps it in the envelope).
+4. Pure functions, no deps beyond stdlib.
+5. Tests include an injection corpus file `test/fixtures/sanitize/injection-cases.json`:
+   ANSI color/cursor sequences, zero-width homoglyph padding, backtick-fence breakouts,
+   `</details><script>` HTML, HTML comments, fake envelope markers (`END-CONTENT-…`),
+   RTL override — each asserting sanitized output is inert; plus secret-redaction cases
+   including a secret positioned to straddle the `maxLen` boundary.
+
+## Acceptance Criteria
+
+- [ ] All pipeline steps implemented in the specified order with the specified
+      escape-form regexes (no literal control bytes in source)
+- [ ] Injection corpus tests pass; output contains no `\x1b`, no zero-width/bidi chars,
+      no HTML comments
+- [ ] `fenceForMarkdown` property test: for arbitrary input, the enclosing fence's
+      backtick run is strictly longer than every backtick run inside the wrapped body
+- [ ] Secret patterns are redacted in `sanitizeExcerpt` AND `stripForPrompt`; a secret
+      straddling the truncation boundary never leaks a partial match; near-misses
+      (e.g. `sk-short`) are preserved
+- [ ] Output length ≤ maxLen in a property test (ellipsis included)
+- [ ] 100% line coverage on `sanitize.ts`
+
+## Validation
+
+```bash
+npm test -- sanitize
+```
+
+## Dependencies
+
+- Blocked by: docs/issues/01, 03
+
+## Non-goals
+
+- Markdown report layout (issue 29); prompt envelope construction (issue 26).
+
+## Design References
+
+- DESIGN.md §14.4, §7.4 (comment display rule), §5 (B1), §15.2 (T5, T6)
