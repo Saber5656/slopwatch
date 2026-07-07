@@ -45,7 +45,9 @@ read-only) — this file is also a marketing surface for the trust properties.
       against DESIGN §15 and ADRs 002/004)
 - [ ] Threat-model doc covers all ten threats with user-relevant framing + residual risks
 - [ ] All relative links valid (`npx markdown-link-check` or manual verification noted)
-- [ ] No claim exceeds what issues 01–37 actually implement
+- [ ] No claim exceeds what is actually implemented and enabled at the time this issue
+      closes (Dependabot/CodeQL/private reporting via issue 39, provenance via issue 40 —
+      both are dependencies of this issue)
 
 ## Validation
 
@@ -55,7 +57,9 @@ npx markdown-link-check SECURITY.md docs/security/threat-model.md
 
 ## Dependencies
 
-- None hard (content source is DESIGN §15); publish after 39 enables private reporting.
+- Blocked by: docs/issues/39 (private vulnerability reporting + Dependabot/CodeQL must
+  exist before SECURITY.md claims them), docs/issues/40 (npm provenance claim).
+  Content source is DESIGN §15.
 
 ## Non-goals
 

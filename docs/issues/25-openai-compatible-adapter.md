@@ -41,8 +41,8 @@ hence: no provider-specific extensions, tolerant response parsing, and the
    - S1 network error → retry same request → ok
    - S2 429 → retry → ok (honor `retry-after` when present, cap 10s)
    - S3 5xx → retry → still failing → `LlmProviderError`
-   - S4 invalid JSON → corrective retry (append user-message line
-     `Your previous reply was not a single valid JSON object. Reply with exactly one JSON object and nothing else.`) → ok
+   - S4 invalid JSON → corrective retry (append the shared `CORRECTIVE_SUFFIX`
+     constant from issue 24 as a new final user-message line) → ok
    - S5 schema-reject → corrective retry → still failing → `LlmProviderError`
    - S6 400 whose error body mentions `response_format` → retry once without that field → ok
    - S7 timeout → `LlmProviderError`

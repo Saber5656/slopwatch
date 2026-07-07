@@ -22,21 +22,29 @@ is part of this issue's definition of done.
 
 ## Detailed Requirements
 
-1. Trigger: `push: tags: ['v*.*.*']`. Jobs:
-   - `verify`: full CI equivalent (lint, typecheck, test, build, dist-check, schemas-check)
-   - `publish` (needs verify): `permissions: {contents: write, id-token: write}`;
+1. Trigger: `push: tags: ['v*.*.*']`. Jobs (least privilege **per job**):
+   - `verify`: `permissions: {contents: read}` — full CI equivalent (lint, typecheck,
+     test, build, dist-check, schemas-check); version guard step:
+     `test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"`
+     (normalizes the leading `v`)
+   - `publish` (needs verify): `permissions: {contents: read, id-token: write}`;
      setup-node with `registry-url: https://registry.npmjs.org`;
-     `npm publish --provenance --access public` (no `NODE_AUTH_TOKEN` — trusted
-     publishing; fails loudly if the publisher isn't configured);
-     assert published version == tag (guard step comparing `package.json` vs
-     `GITHUB_REF_NAME`)
-   - `post-release` (needs publish): force-move `v1` (`git tag -f v1 && git push -f origin v1`
-     — the §18.1 sanctioned tag-scoped force-push), `gh release create` with generated notes
+     `npm publish --provenance --access public` (trusted publishing — the repo must
+     contain no npm token secret; fails loudly if the publisher isn't configured)
+   - `post-release` (needs publish): `permissions: {contents: write}`;
+     **stable tags only** (`if: ${{ !contains(github.ref_name, '-') }}`): move the
+     floating major tag (`git tag -f v1 && git push -f origin v1` — the §18.1
+     sanctioned tag-scoped force-push; prerelease tags like `v0.1.0-rc.1` never move
+     it), then `gh release create "$GITHUB_REF_NAME" --generate-notes`
+     (prereleases get `--prerelease`)
 2. `docs/dev/release-runbook.md`: ordered steps — version bump PR (`npm version --no-git-tag-version`,
-   update dist/schemas, merge) → **owner gates** before first release: npm org/scope
-   creation + availability check (ADR-006 fallback decision point), trusted-publisher
-   configuration on npmjs.com (owner-manual; agents present steps only) → push tag →
-   verify provenance badge on npm + `npm view @slopwatch/cli` → smoke `npx @slopwatch/cli --version`.
+   update dist/schemas, merge) → **owner gates** before first release (each explicitly
+   checkboxed): (a) **final package-name confirmation** (ADR-006 / DESIGN §18.4 —
+   `@slopwatch/cli` vs fallback; owner decision recorded in the runbook), (b) npm
+   org/scope creation + availability check, (c) trusted-publisher configuration on
+   npmjs.com (owner-manual; agents present steps only) → owner pushes the release tag
+   (permitted by the issue-39 tag rules: creation is admin-allowed) → verify provenance
+   badge on npm + `npm view @slopwatch/cli` → smoke `npx @slopwatch/cli --version`.
 3. Workflow follows repo conventions (pinned SHAs, minimal permissions, concurrency
    guard `release-${{ github.ref }}`).
 4. Failure paths documented in the runbook: publish failed after tag (delete nothing;
@@ -44,17 +52,24 @@ is part of this issue's definition of done.
 
 ## Acceptance Criteria
 
-- [ ] Dry validation: workflow parses (`gh workflow view`), a `v0.0.1-rc.0` pre-tag on a
-      fork/test run reaches the publish step and fails only at OIDC (expected before owner gate)
-- [ ] `v1` tag move + GitHub Release steps proven on the rc run (release created, tag moved)
-- [ ] Runbook covers both owner gates with exact npmjs.com navigation steps
-- [ ] No `NPM_TOKEN`/`NODE_AUTH_TOKEN` anywhere in the repo (grep)
+- [ ] `actionlint` passes on `release.yml` (real syntax/expression lint, not `gh workflow view`)
+- [ ] An rc tag (`v0.0.1-rc.0`) run: `verify` green including the version guard, then
+      `publish` fails **only** at the OIDC/trusted-publishing step (expected before the
+      owner gates), and `post-release` does not run (needs-chain) — proving wiring
+      without publishing
+- [ ] `post-release` stable-only condition present (`!contains(github.ref_name, '-')`);
+      its live execution is validated on the first owner-gated real release (runbook step)
+- [ ] Runbook covers all three owner gates (name confirmation, org creation, trusted
+      publisher) with exact npmjs.com navigation steps
+- [ ] No npm token secret is referenced by any workflow or script (Validation grep on
+      `.github/`, `package.json`, `scripts/`)
 
 ## Validation
 
 ```bash
-grep -rn "NODE_AUTH_TOKEN\|NPM_TOKEN" . --exclude-dir=node_modules   # empty
-gh workflow view release.yml
+grep -rn "NODE_AUTH_TOKEN\|NPM_TOKEN" .github/ package.json scripts/ 2>/dev/null; echo "exit=$? (expect 1 = no matches)"
+brew install actionlint 2>/dev/null || true
+actionlint .github/workflows/release.yml
 ```
 
 ## Dependencies

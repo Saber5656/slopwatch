@@ -26,10 +26,12 @@ provably in sync with sources. This issue changes the repo's dist policy from
 ## Detailed Requirements
 
 1. `action.yml` verbatim from DESIGN §13.1 (names, descriptions, defaults, branding,
-   `runs: {using: node20, main: dist/action.js}`). Before finalizing, check GitHub's
-   current runner support for `node24` (ISSUE_PLAN §8 unknown): if GA on
-   github.com runners, use `node24` and update DESIGN §13.1 in the same PR; otherwise
-   keep `node20` and leave a dated code comment.
+   `runs: {using: node20, main: dist/action.js}`). Runtime-tier check (ISSUE_PLAN §8
+   unknown), authoritative source = GitHub's official actions metadata documentation
+   ("runs for JavaScript actions", docs.github.com) at implementation date: if `node24`
+   is listed there as a supported `using:` value, use `node24` and update DESIGN §13.1
+   in the same PR; otherwise keep `node20`. Either way record the checked URL + date in
+   a comment above `runs:` and in the PR description.
 2. Bundling: confirm tsup `noExternal` yields a single self-contained ESM file that
    runs under the Actions node runtime (`node dist/action.js` locally with stub env);
    `@actions/core` added to dependencies (closed-list update already anticipated by
@@ -37,7 +39,8 @@ provably in sync with sources. This issue changes the repo's dist policy from
 3. Commit `dist/` (all three build outputs) — first commit of build artifacts; verify
    `.gitattributes` `linguist-generated` applies.
 4. CI: replace the issue-04 placeholder with
-   `npm run build && git diff --exit-code dist/ schemas/` in the `build` job.
+   `npm run build && git diff --exit-code dist/` in the `build` job (DESIGN §18.2
+   exactly; the `schemas/` drift step belongs to issue 28 and is independent).
 5. Interim `main.ts`: reads `github-token` input via `@actions/core`, calls
    `core.setSecret(token)`, then `core.setFailed('slopwatch action wiring lands in issue 35')`
    — proves the bundle boots under `node20` with the toolkit included.
@@ -48,16 +51,19 @@ provably in sync with sources. This issue changes the repo's dist policy from
 
 - [ ] `action.yml` matches DESIGN §13.1 field-for-field (runtime tier decision documented)
 - [ ] `node dist/action.js` with stub env exits via `setFailed` cleanly (no module errors)
-- [ ] CI dist-check fails when `dist/` is stale (verified once by pushing a doc-only
-      change to a draft PR after touching src without rebuild, then fixed)
-- [ ] `dist/action.js` contains no `require("…")` of unbundled packages
-      (`grep -E "require\(|from '" dist/action.js` review — self-contained)
+- [ ] Dist-check catches drift (local executable proof in Validation below); CI job
+      contains the exact §18.2 command
+- [ ] Self-containedness proven by executing the bundle without `node_modules`
+      (Validation below) — no module-resolution errors
 
 ## Validation
 
 ```bash
-npm run build && git status --short dist/   # clean after commit
-node dist/action.js   # with stub env per docs/dev/action-local-run.md
+npm run build && git diff --exit-code dist/          # clean after commit
+# drift-detection proof (local, then restore):
+echo "// drift" >> dist/action.js && (git diff --exit-code dist/ && echo "BUG: drift undetected" || echo "OK: drift detected"); git checkout -- dist/
+# self-containedness proof: run the bundle with dependencies unavailable
+mv node_modules /tmp/nm-backup && node dist/action.js; mv /tmp/nm-backup node_modules
 ```
 
 ## Dependencies

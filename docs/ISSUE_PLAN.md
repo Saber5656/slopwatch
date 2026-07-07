@@ -119,11 +119,11 @@ but the issue text pre-slices internal steps).
 | 35 | 07, 10, 21, 34 |
 | 36 | 28, 29, 35 |
 | 37 | 36 |
-| 38 | — (content from DESIGN §15) |
+| 38 | 39, 40 (claims must reference live guardrails) |
 | 39 | 04 |
 | 40 | 34, 39 |
 | 41 | 32, 33, 36 |
-| 42 | — |
+| 42 | 38 (SECURITY.md link target) |
 | 43 | 24, 25, 26 |
 | 44, 45 | 43 |
 
@@ -140,7 +140,7 @@ but the issue text pre-slices internal steps).
 | 6 | 28–30 | Renderers | fully parallel |
 | 7 | 31–33 | CLI | 31 → 32/33 parallel |
 | 8 | 34–37 | Action | 34 → 35 → 36 → 37 |
-| 9 | 38–42 | Security, release, docs | mostly parallel |
+| 9 | 38–42 | Security, release, docs | order: 39 → 40 → 38 → 42; 41 after 36 anytime |
 | 10 | 43–45 | Post-v1: multi-provider goal | 43 → 44/45 parallel |
 
 ## 5. Coverage table (DESIGN.md → issues)

@@ -60,8 +60,9 @@ issue's Validation section relies on.
 ```bash
 # local approximation
 npm ci && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
-# pinning audit: every `uses:` line must carry a full 40-hex SHA (empty output = pass)
-grep -hE '^\s*(-\s*)?uses:' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}(\s+#.*)?$' || echo PINNING-OK
+# pinning audit: every third-party `uses:` must carry a full 40-hex SHA (PINNING-OK = pass)
+grep -hE '^\s*(-\s*)?uses:' .github/workflows/*.yml | grep -vE 'uses:\s*\./' \
+  | grep -vE '@[0-9a-f]{40}(\s+#.*)?$' || echo PINNING-OK
 # remote verification (after pushing the branch):
 gh pr create --draft --title "ci: verify workflow" --body "CI verification" || true
 gh pr checks --watch

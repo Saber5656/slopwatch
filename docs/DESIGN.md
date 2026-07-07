@@ -532,8 +532,9 @@ lives in the input layer so bodies are shared, not recomputed.
 ### 8.5 Adding a signal (contributor contract)
 
 New signal = one file exporting a `SignalDefinition`, registered in `registry.ts`,
-plus: catalog table row in this file, fixture-corpus cases exercising 0/mid/high
-scores, and unit tests. This contract is restated in CONTRIBUTING.md (docs/issues/42).
+plus: catalog table row in this file, a per-signal spec (including score map and
+false-positive notes) in §8.3, fixture-corpus cases exercising 0/mid/high scores, and
+unit tests. This contract is restated in CONTRIBUTING.md (docs/issues/42).
 
 ## 9. Scoring model
 
@@ -607,6 +608,9 @@ export interface BuiltPrompt { system: string; user: string; }
 // BuiltPrompt is produced ONLY by llm/prompt.ts (§10.5). Providers are pure transport:
 // they map {system, user} onto their wire format without modifying either string —
 // nonce handling and injection containment live entirely in the prompt builder.
+// Single sanctioned exception: on the §10.2 corrective retry, the provider appends the
+// shared CORRECTIVE_SUFFIX constant (exported from llm/provider.ts) as a new final
+// line of the user string. Nothing else may ever be added, stripped, or re-wrapped.
 
 export interface LlmProvider {
   readonly id: string;
@@ -630,8 +634,16 @@ that makes the multi-provider goal executable.
 - Auth: `Authorization: Bearer <key from env[apiKeyEnv]>`.
 - Response: parse `choices[0].message.content` as JSON → zod-validate as JudgeOutput
   (clamp likelihood to 0–100 int; truncate rationale to 500; filter flags).
-- One retry on: network error, 429, 5xx, invalid-JSON (with a corrective suffix line
+- One retry on: network error, 429, 5xx, invalid-JSON (with the corrective suffix
   appended to the user message on the invalid-JSON retry). Then fail → skip semantics.
+- **Shared provider retry contract** (applies to every adapter, including post-v1
+  native ones; only the `response_format` fallback above is openai-compatible-specific):
+  max 2 transport attempts total; network/429/5xx → one same-request retry (honor
+  `retry-after`, cap 10s); **refusal** — an HTTP-success response whose extracted text
+  is empty (including safety blocks) or fails JSON parsing — → one corrective retry
+  appending `CORRECTIVE_SUFFIX`, then `LlmProviderError`. The exact constant, exported
+  from `llm/provider.ts`:
+  `CORRECTIVE_SUFFIX = "Your previous reply was not a single valid JSON object. Reply with exactly one JSON object and nothing else."`
 
 ### 10.3 Judge orchestration (`llm/judge.ts`)
 
@@ -775,12 +787,14 @@ slopwatch --version | --help
 | `--llm` / `--no-llm` | config | force-enable/disable LLM judge (--llm errors if `llm.model` unresolved) |
 | `--token-env <NAME>` | `GITHUB_TOKEN` | env var name for the GitHub token |
 | `--quiet` | false | suppress progress logs (stderr) |
+| `--verbose` | false | debug logging to stderr (sanitized messages only — never raw stacks, tokens, bodies, or patch content; §16) |
 | `--no-color` | auto | disable ANSI (also honors `NO_COLOR`) |
 
 ### 12.3 Bulk behavior
 
-`scan repo`: enumerate (§7.2), filter (`--type`, `--since` — ISO date or `30d` shorthand,
-`--limit` default 100, hard max 1000 with confirmation flag `--yes`), scan with
+`scan repo`: enumerate (§7.2), filter (`--type`; `--since` — ISO date or `30d` shorthand;
+`--limit` — integer 1..1000, default 100, values above 500 additionally require the
+confirmation flag `--yes`, values above 1000 are always a usage error), scan with
 concurrency 4, aggregate into `RepoScanReport` sorted by score desc. Progress to stderr:
 `scanned 12/40 (3 likely+)`. Duplication signal receives sibling digests (§8.4).
 

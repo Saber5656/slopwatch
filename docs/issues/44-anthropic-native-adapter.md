@@ -24,17 +24,24 @@ API's system-prompt field properly.
 ## Detailed Requirements
 
 1. Request: `POST {baseUrl}/v1/messages` (default baseUrl `https://api.anthropic.com`);
-   headers `x-api-key: <key>`, `anthropic-version: <pinned stable version — verify
-   current at implementation time and record in code comment>`, `content-type: application/json`;
+   headers `x-api-key: <key>`, `anthropic-version: 2023-06-01` (a known-good stable
+   value used as the committed default; check the Anthropic versioning docs at
+   implementation time and, if a newer stable header value exists, update the constant
+   + fixtures in the same PR with the checked URL/date in a comment),
+   `content-type: application/json`;
    body `{ model, max_tokens: 1024, temperature: 0, system: prompt.system,
    messages: [{role: 'user', content: prompt.user}] }` — the received `BuiltPrompt`
    strings pass through unmodified (conformance envelope-fidelity case).
 2. Response: concatenate `content[]` blocks of `type: 'text'` → `JSON.parse` →
-   `normalizeJudgeOutput` (24). Refusal/empty content → corrective retry (same §10.2
-   semantics: one retry with the corrective suffix), then `LlmProviderError`.
-3. Retry matrix identical to §10.2 (network/429/5xx one retry; malformed-JSON one
-   corrective retry; total transport calls ≤ 2). Respect `retry-after` header when
-   present (cap 10s).
+   `normalizeJudgeOutput` (24). **Refusal is defined behaviorally** (DESIGN §10.2
+   shared rule): HTTP success whose concatenated text is empty OR fails JSON parsing →
+   one corrective retry appending the shared `CORRECTIVE_SUFFIX` (issue 24) to the
+   user content, then `LlmProviderError('anthropic: empty or non-JSON output')` —
+   no reliance on specific `stop_reason` values.
+3. Retry matrix = the shared provider retry contract of §10.2 (network/429/5xx one
+   same-request retry; refusal/invalid-JSON one corrective retry; total transport
+   calls ≤ 2; honor `retry-after`, cap 10s). The `response_format` fallback does not
+   apply (openai-compatible-specific).
 4. Config: works with existing schema — `provider: 'anthropic'`, `apiKeyEnv` default
    unchanged (`SLOPWATCH_LLM_API_KEY`); `baseUrl` override honored (proxies/gateways).
 5. No new runtime dependency (plain fetch, per closed list §4.3).
@@ -43,11 +50,13 @@ API's system-prompt field properly.
 
 ## Acceptance Criteria
 
-- [ ] Passes the full conformance suite (43) unmodified
-- [ ] Transport tests: happy path, multi-block text response, 429 with retry-after,
-      refusal → corrective retry → error
-- [ ] `llm.provider: anthropic` end-to-end via the judge signal (26 harness + FakeTransport)
-- [ ] No key material in errors/logs; ≤2 transport calls in all scenarios
+- [ ] Passes the full conformance suite (43) unmodified, using the suite's `FetchMock`
+      with Anthropic-shaped `ProviderFixtures`
+- [ ] Adapter-specific transport tests: multi-block text response concatenation, 429
+      with retry-after honored
+- [ ] `llm.provider: anthropic` end-to-end through the judge signal (issue-26 harness
+      with this adapter registered and the suite's `FetchMock` as `deps.fetch`)
+- [ ] Neither key material nor response-body content in errors/logs (C7 + `LlmProviderError` rule)
 
 ## Validation
 

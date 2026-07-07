@@ -21,30 +21,40 @@ most common first-touch error.
 
 ## Detailed Requirements
 
-1. `parseTargetRef(kind: 'pr'|'issue', ref: string, repoFlag?: string)`:
-   accepted forms — `https://github.com/{o}/{r}/pull/{n}` (pr),
-   `https://github.com/{o}/{r}/issues/{n}` (issue), `{o}/{r}#{n}`, bare `{n}` with
-   `--repo {o}/{r}`; anything else → usage error (exit 2) with the three accepted forms
-   in the message. URL kind mismatch (pull URL to `scan issue`) → usage error
-   suggesting the right command.
+1. `parseTargetRef(kind: 'pr'|'issue', ref: string, repoFlag?: string)` — exact
+   grammar (anything else → usage error, exit 2, message listing the accepted forms):
+   - URL: `/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/(pull|issues)\/(\d{1,7})(?:[\/?#].*)?$/`
+     (trailing slash/query/fragment tolerated and ignored); path kind must match the
+     subcommand (`pull`→pr, `issues`→issue), mismatch → usage error suggesting the
+     right command
+   - short: `/^([\w.-]+)\/([\w.-]+)#(\d{1,7})$/`
+   - bare: `/^\d{1,7}$/` — requires `--repo` matching `/^[\w.-]+\/[\w.-]+$/`, else
+     usage error naming `--repo`
+   - number range 1..9999999 (regex-enforced); leading zeros accepted, parsed as int
 2. Command flow: parse → `scanTarget` (21) → render (format from 31) → stdout or
-   `--output` file (then `summaryLine` to stdout) → exit 1 if `--fail-above` set and
-   `score >= failAbove`, else 0.
+   `--output` file (then `summaryLine` from issue 30, exact format, to stdout) →
+   exit 1 if `--fail-above` set and `score >= failAbove`, else 0.
 3. `scan issue` surfaces `WrongTargetTypeError` as exit 3 with the §7.5 message.
-4. Tests (execa + MockAgent via env-injected `GITHUB_API_URL`? — no: core client fixed
-   to api.github.com per §7.2; instead spawn tests set `setGlobalDispatcher` in-process
-   by invoking the command module's `run()` directly, and reserve execa for pure
-   flag/exit behavior with a mocked module boundary): ref matrix (all accepted + 4
-   rejected forms), json/table/markdown happy paths, `--output` writes file + summary
-   line, fail-above boundary (score == threshold → exit 1).
+4. Tests are **execa end-to-end** (DESIGN §17 CLI row) using a spawn helper
+   `test/helpers/cliE2e.ts`: it runs `node dist/cli.js …` with
+   `NODE_OPTIONS=--import <abs path to test/helpers/mockBoot.mjs>`; `mockBoot.mjs`
+   reads `SLOPWATCH_TEST_ROUTES` (env var: path to a JSON file of
+   `{method, path, status, body}` route fixtures) and installs the undici MockAgent
+   with `disableNetConnect()` before the CLI entry executes. Coverage: ref matrix
+   (all accepted + ≥4 rejected forms with exact messages), json/table/markdown happy
+   paths (stdout parses / snapshot), `--output` writes file + exact summary line,
+   fail-above boundary (score == threshold → exit 1). `parseTargetRef` additionally
+   unit-tested directly for the full grammar table.
 
 ## Acceptance Criteria
 
 - [ ] Ref parsing matrix fully tested (accepted and rejected forms with messages)
-- [ ] `--format json` stdout parses and validates against the report schema
-- [ ] `--output r.json && cat r.json` round-trips; stdout carries only the summary line
+- [ ] `--format json` stdout parses and validates against the report schema (execa run)
+- [ ] `slopwatch scan pr <ref> --output r.json` writes a schema-valid file and stdout
+      carries exactly the issue-30 summary line (execa run)
 - [ ] `--fail-above` boundary semantics (>=) verified
 - [ ] Kind-mismatch URL error suggests the correct subcommand
+- [ ] E2e helper blocks real network (`disableNetConnect` — unmatched route fails the test)
 
 ## Validation
 

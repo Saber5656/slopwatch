@@ -30,7 +30,9 @@ Getting the boundary right now is what makes those issues additive.
    `ResolvedLlmConfig` = ResolvedConfig['llm'] (post-defaults). Define
    `export class LlmProviderError extends Error { constructor(message: string, options?: { cause?: unknown }) }`
    with the documented rule (file header + tests): the message must never contain key
-   material or response-body content.
+   material or response-body content. Export the shared retry constant verbatim from
+   DESIGN §10.2:
+   `export const CORRECTIVE_SUFFIX = 'Your previous reply was not a single valid JSON object. Reply with exactly one JSON object and nothing else.'`
 2. `judgeOutputSchema` (zod): `slopLikelihood` coerced number → clamped int 0–100;
    `rationale` string → truncated 500 chars; `flags` array → filtered to the §10.1
    fixed vocabulary (unknown entries **dropped**, not errors); `strict()` — unknown

@@ -20,11 +20,16 @@ generated from the zod schema so docs can't drift.
 
 - `README.md`, `docs/configuration.md` (generated core + prose),
   `scripts/generate-config-docs.ts`, README example lint test
+- Edits required by the generation pipeline: `.describe()` annotations in
+  `src/core/config/schema.ts`, npm script in `package.json`, config-docs drift step
+  appended to `.github/workflows/ci.yml`
 
 ## Detailed Requirements
 
 1. README structure (English): what/why (one paragraph, link research 01) → Action
-   quickstart (the §13.4 example verbatim, `uses:` pinned to full SHA + tag comment) →
+   quickstart (structurally identical to the §13.4 sanctioned example — same events,
+   permissions block, no checkout — with `<full-commit-sha>` replaced by the **real**
+   SHA of the current release tag so the block is copy-paste-runnable) →
    CLI quickstart (`npx @slopwatch/cli scan pr <url>`; token env note) → how scoring
    works (signal categories, verdict bands, link to DESIGN) → LLM opt-in (config +
    secret + privacy note §15.3 + gray-band default) → outputs (JSON schema link,
@@ -34,9 +39,14 @@ generated from the zod schema so docs can't drift.
    (key, type, default, description from `.describe()` annotations — add annotations to
    the schema in this issue) into `docs/configuration.md` between generation markers;
    npm script `docs:config`; CI drift check (append to the schemas step in ci.yml).
-3. Example lint test (`test/docs/readmeExamples.test.ts`): extract fenced `yaml` blocks
-   from README; assert none contain `pull_request_target`, `${{ github.event.` (§13.4/T2)
-   interpolations into `run:`, or unpinned `uses:` — the T2 regression gate.
+3. Example lint test (`test/docs/readmeExamples.test.ts`): an exported lint function
+   `lintWorkflowExample(yaml: string): string[]` checks fenced `yaml` blocks for:
+   `pull_request_target` anywhere; **any** `${{` expression inside `run:` step strings
+   (values must be passed via `env:` — covers event fields, branch names, and every
+   other untrusted source, DESIGN §5 B1); unpinned third-party `uses:` (same negative
+   pattern as issue 39). The test runs it over all README yaml blocks (expect zero
+   findings) AND over an in-test bad-snippet fixture (expect findings — the negative
+   case never touches README).
 4. Badges: CI, CodeQL, npm version (post-release), license. No coverage badge services
    (third-party script exposure).
 5. All GitHub-permission claims cross-checked against §13.4 permissions block.
@@ -44,8 +54,10 @@ generated from the zod schema so docs can't drift.
 ## Acceptance Criteria
 
 - [ ] README complete per structure above; both quickstarts copy-paste-runnable
+      (Action example carries a real, current SHA)
 - [ ] `docs/configuration.md` generated, CI-drift-checked, and covering every config key
-- [ ] README example lint test passes and fails on a deliberately bad example (local check)
+- [ ] Example lint: zero findings on README blocks; ≥3 findings on the bad-snippet
+      fixture (`pull_request_target`, `${{ }}`-in-run, unpinned uses — one each)
 - [ ] Privacy note present in the LLM section; no-telemetry stated
 
 ## Validation

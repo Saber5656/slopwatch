@@ -27,13 +27,18 @@ ad-hoc string building.
    the step-summary limit (1 MiB), truncate to the summary table + a note (implement a
    `fitForSummary(md, maxBytes)` helper that never cuts inside a fence).
 2. Outputs (§13.1): `score` (string int), `verdict`, `report-path` — JSON written via
-   `renderJson(report, {pretty: true})` to `path.join(process.env.RUNNER_TEMP, 'slopwatch-report.json')`
-   (fallback `os.tmpdir()` when unset).
+   `renderJson(report, {pretty: true})` to
+   `path.join(process.env.RUNNER_TEMP, 'slopwatch-report.json')`. `RUNNER_TEMP` is
+   always set on GitHub-hosted runners (§13.3 exact location); the `os.tmpdir()`
+   fallback exists **only** for local smoke runs and logs a warning when used.
 3. `fail-above`: when set and `score >= threshold` →
    `core.setFailed('slop score {score} >= threshold {threshold}')` (§13.3 exact text);
-   otherwise succeed. Infrastructure failures keep the §12.4-code-3 style messages (35).
+   otherwise succeed. Infrastructure failures use the issue-35 mapping
+   (`core.setFailed('slopwatch: <error.message>')`).
 4. README example escape-hatch note (content lands in 41; this issue exports the
    `fitForSummary` helper and exact output names it documents).
+5. This issue modifies Action source: rebuild and commit `dist/` in the same PR
+   (dist-check from issue 34 enforces it).
 5. Tests: summary file written via `GITHUB_STEP_SUMMARY` temp file (toolkit picks it
    up); outputs asserted via `GITHUB_OUTPUT` file parsing; fail-above boundary
    (equal → failed); oversized markdown truncation preserves fence integrity
@@ -52,7 +57,16 @@ ad-hoc string building.
 
 ```bash
 npm test -- action/summary
-node dist/action.js   # full local smoke per docs/dev/action-local-run.md
+npm run build && git diff --exit-code dist/
+# full local smoke (env stubs per docs/dev/action-local-run.md):
+GITHUB_EVENT_NAME=workflow_dispatch \
+GITHUB_EVENT_PATH=test/fixtures/events/dispatch.json \
+GITHUB_REPOSITORY=Saber5656/slopwatch \
+RUNNER_TEMP=$(mktemp -d) \
+GITHUB_STEP_SUMMARY=$(mktemp) \
+GITHUB_OUTPUT=$(mktemp) \
+INPUT_GITHUB-TOKEN=dummy INPUT_TARGET=pr:1 \
+node dist/action.js   # expected: fails at the GitHub API call unless mocked — proves wiring
 ```
 
 ## Dependencies

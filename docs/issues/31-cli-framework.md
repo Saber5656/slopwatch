@@ -22,10 +22,13 @@ exit-code table is a public CI contract.
 
 ## Detailed Requirements
 
-1. Program: name `slopwatch`, version `__VERSION__`, subcommand group `scan` with
-   `pr|issue|repo` registered by issues 32/33 (this issue lands the wiring points +
-   a hidden `scan noop` used only by tests… **no** — instead: this issue ships with
-   stub subcommands that print "not implemented" and exit 3; issues 32/33 replace them).
+1. Program: name `slopwatch`, version `__VERSION__`, subcommand group `scan`. This
+   issue registers **no** public scan subcommands (32/33 add `pr|issue|repo`; until
+   then `slopwatch scan pr` is a commander unknown-command usage error → exit 2, which
+   matches §12.4). For end-to-end exit-code testing this issue adds one **hidden**
+   command `scan _simulate --case <ok|threshold|config-error|not-found|network>`
+   (excluded from help via commander `hidden: true`) that throws/returns the
+   corresponding typed outcome through the real top-level handler.
 2. Global flags exactly per §12.2 table (names, defaults). Implementation notes:
    - format default: `process.stdout.isTTY ? 'table' : 'json'`
    - color: `--no-color` OR `env.NO_COLOR` OR `!isTTY` → false
@@ -42,22 +45,31 @@ exit-code table is a public CI contract.
    `resolveApiKey(config.llm, process.env)` are called once here — either failing →
    ConfigError, exit 2, before any network scan work.
 4. Error mapping (top-level catch): `ConfigError`/commander usage → 2;
-   `TargetNotFoundError`, `RateLimitedError`, `WrongTargetTypeError`, `LlmProviderError`
-   escaping to top, network → 3; threshold exceedance → 1 (set by commands); success → 0.
-   Human-readable message to stderr (`slopwatch: <message>`), never a stack trace unless
-   `--verbose`.
+   `TargetNotFoundError`, `RateLimitedError`, `WrongTargetTypeError`, network, and any
+   unexpected exception → 3 (`LlmProviderError` never escapes the judge by design —
+   DESIGN §10.3; if it ever reaches top level it falls in the unexpected bucket);
+   threshold exceedance → 1 (set by commands); success → 0. Human-readable message to
+   stderr (`slopwatch: <message>`). `--verbose` prints the error name + message chain
+   (`cause` messages) each passed through `sanitizeExcerpt` — **never** `error.stack`
+   and never raw octokit error objects (DESIGN §12.2 verbose row, §16 logging rule).
 5. Logging util `src/cli/log.ts`: info/warn/error to **stderr**, silenced by `--quiet`
    except errors (§12.5).
-6. Tests: `--help`/`--version` snapshots; unauthenticated warning text when no token
-   env (spawn via execa with scrubbed env); exit-code mapping table via thrown-error
-   simulation; format auto-detect (pipe vs pty — pty via `node-pty`? **no**: unit-test
-   the resolver function directly instead of a real pty).
+6. Tests: `--help`/`--version` snapshots (hidden command absent from help);
+   unauthenticated warning text when no token env (spawn via execa with scrubbed env);
+   exit-code mapping table driven end-to-end through `scan _simulate` via execa
+   (cases: ok→0, threshold→1, config-error→2, not-found→3, network→3); unknown
+   subcommand (`scan pr` pre-32) → exit 2; format auto-detect resolver unit-tested
+   directly (no pty).
 
 ## Acceptance Criteria
 
-- [ ] `slopwatch --help` lists all §12.2 flags with the documented defaults
-- [ ] Exit codes: config error→2, not-found→3, threshold→1, ok→0 (execa integration tests)
-- [ ] Report on stdout, logs on stderr (piped-run assertion: stdout parses as JSON with logs present on stderr)
+- [ ] `slopwatch --help` lists all §12.2 flags with the documented defaults (incl. `--verbose`)
+- [ ] Exit codes via `scan _simulate` execa runs: ok→0, threshold→1, config-error→2,
+      not-found→3, network→3; unknown subcommand→2
+- [ ] Logs go to stderr only; `_simulate ok` stdout is empty (report-on-stdout contract
+      is validated with real scans in issues 32/33)
+- [ ] `--verbose` error output contains no `at ` stack frames and no token value (test
+      with a simulated error carrying a fake token in its cause)
 - [ ] Token value never appears in stdout/stderr in any tested path
 - [ ] `--llm` without model exits 2 with message naming `llm.model`
 - [ ] `--llm` with unknown provider id or unset key env exits 2 before any GitHub

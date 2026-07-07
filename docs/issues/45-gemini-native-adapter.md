@@ -22,20 +22,31 @@ application/json` gives more reliable JSON output.
 
 ## Detailed Requirements
 
-1. Request: `POST {baseUrl}/v1beta/models/{model}:generateContent` (default baseUrl
-   `https://generativelanguage.googleapis.com`; verify current stable API version at
-   implementation time, record in code comment); auth header `x-goog-api-key: <key>`;
+1. Request: `POST {baseUrl}{API_VERSION_PATH}/models/{model}:generateContent` with a
+   single committed constant `API_VERSION_PATH = '/v1beta'` in `gemini.ts` (default
+   baseUrl `https://generativelanguage.googleapis.com`; check Google's API versioning
+   docs at implementation time — if `/v1` is the GA path for `generateContent`, change
+   the constant in the same PR and record the checked URL/date in its comment);
+   auth header `x-goog-api-key: <key>`;
    body `{ systemInstruction: {parts: [{text: prompt.system}]}, contents: [{role: 'user',
    parts: [{text: prompt.user}]}], generationConfig: { temperature: 0,
    responseMimeType: 'application/json', maxOutputTokens: 1024 } }` — the received
    `BuiltPrompt` strings pass through unmodified.
 2. Response: `candidates[0].content.parts[]` text concatenation → `JSON.parse` →
-   `normalizeJudgeOutput`. Safety-block (`promptFeedback.blockReason` or empty
-   candidates) → treat as refusal: corrective retry once, then `LlmProviderError`
-   (reason string included, no content echoed).
-3. Retry matrix per §10.2 (≤2 transport calls total); honor 429 `retry-after` (cap 10s).
+   `normalizeJudgeOutput`. Safety-block (`promptFeedback.blockReason` present or no
+   candidates) and empty/non-JSON text are all the **refusal** case of the §10.2
+   shared rule: one corrective retry appending the shared `CORRECTIVE_SUFFIX`
+   (issue 24) to the user text, then
+   `LlmProviderError('gemini: blocked, empty, or non-JSON output')` (blockReason name
+   may be included; response content never echoed).
+3. Retry matrix = the shared provider retry contract of §10.2 (network/429/5xx one
+   same-request retry; refusal/invalid-JSON one corrective retry; ≤2 transport calls
+   total; honor `retry-after`, cap 10s). The `response_format` fallback does not apply.
 4. Config: `provider: 'gemini'`; `apiKeyEnv` default unchanged; `baseUrl` override honored.
-5. No new runtime dependency (plain fetch). Docs rows regenerated as in issue 44.
+5. No new runtime dependency (plain fetch). Docs: add this adapter's own provider row
+   + example config to `docs/dev/provider-authoring.md` and regenerate
+   `docs/configuration.md` (self-contained; no ordering assumption vs issue 44 — the
+   two adapter issues stay parallel).
 
 ## Acceptance Criteria
 
