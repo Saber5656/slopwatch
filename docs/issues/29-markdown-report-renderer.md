@@ -13,7 +13,7 @@ Implement `src/core/report/markdown.ts` producing the exact §14.2 layout, enfor
 
 This output lands in Action job summaries — a rendering surface an attacker can reach
 through their PR body (threat T5). The renderer is also the tone of the product:
-probabilistic, never accusatory (research 01 §3.4).
+probabilistic, never accusatory (docs/research/01-ai-slop-problem-and-prior-art.md §3 item 4).
 
 ## Scope
 

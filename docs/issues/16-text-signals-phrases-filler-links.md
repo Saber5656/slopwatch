@@ -73,4 +73,4 @@ npm test -- signals/text
 
 ## Design References
 
-- DESIGN.md §8.3 (three specs), §8.1, §8.5; research 01 §3.2
+- DESIGN.md §8.3 (three specs), §8.1, §8.5; docs/research/01-ai-slop-problem-and-prior-art.md §3 item 2

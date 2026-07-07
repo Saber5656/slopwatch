@@ -25,9 +25,9 @@ day one but do not gate v1.
 | # | File | Title (GitHub) | Size | Wave |
 |---|---|---|---|---|
 | 01 | 01-repo-scaffold.md | Scaffold repository: package.json, tsconfig, tsup, layout, LICENSE | M | 0 |
-| 02 | 02-lint-format-toolchain.md | Add ESLint (flat) + Prettier with npm scripts | S | 0 |
+| 02 | 02-lint-format-toolchain.md | Add ESLint (flat config) + Prettier with npm scripts | S | 0 |
 | 03 | 03-test-infrastructure.md | Set up vitest, coverage gate, undici MockAgent helper, fixture conventions | M | 0 |
-| 04 | 04-ci-workflow.md | Add hardened CI workflow (lint, typecheck, test, dist-check placeholder) | S | 0 |
+| 04 | 04-ci-workflow.md | Add hardened CI workflow (lint, typecheck, test, build) | S | 0 |
 | 05 | 05-core-domain-types.md | Implement core domain types and report zod schemas | M | 1 |
 | 06 | 06-excerpt-sanitizer.md | Implement excerpt sanitizer and secret redaction (`report/sanitize.ts`) | M | 1 |
 | 07 | 07-config-schema-loader.md | Implement config schema, discovery, precedence, validation | M | 1 |
@@ -66,9 +66,9 @@ day one but do not gate v1.
 | 40 | 40-release-pipeline.md | Implement release workflow: npm trusted publishing, provenance, major tag | M | 9 |
 | 41 | 41-readme-user-docs.md | Write README and user docs (quickstart, config reference, FAQ) | M | 9 |
 | 42 | 42-community-files.md | Add CONTRIBUTING, CODE_OF_CONDUCT, issue/PR templates | S | 9 |
-| 43 | 43-llm-provider-conformance-suite.md | Build provider conformance test suite (post-v1) | M | 10 |
-| 44 | 44-anthropic-native-adapter.md | Implement native Anthropic Messages API adapter (post-v1) | M | 10 |
-| 45 | 45-gemini-native-adapter.md | Implement native Google Gemini adapter (post-v1) | M | 10 |
+| 43 | 43-llm-provider-conformance-suite.md | Build provider conformance test suite for LlmProvider implementations | M | 10 |
+| 44 | 44-anthropic-native-adapter.md | Implement native Anthropic Messages API adapter | M | 10 |
+| 45 | 45-gemini-native-adapter.md | Implement native Google Gemini adapter | M | 10 |
 
 Size legend: S ≈ half-day, M ≈ one focused day, L ≈ split-risk watch (still one unit,
 but the issue text pre-slices internal steps).
@@ -80,20 +80,22 @@ but the issue text pre-slices internal steps).
 | Issue | Depends on |
 |---|---|
 | 01 | — |
-| 02, 03 | 01 |
+| 02 | 01 |
+| 03 | 01, 02 |
 | 04 | 01, 02, 03 |
-| 05 | 01 |
-| 06 | 01 |
+| 05 | 01, 03 |
+| 06 | 01, 03 |
 | 07 | 05 |
 | 08 | 05 |
 | 09 | 05, 08 |
-| 10 | 01, 07 |
-| 11, 12 | 05, 10 |
+| 10 | 01, 03, 07 |
+| 11 | 05, 10 |
+| 12 | 05, 10, 11 |
 | 13 | 05, 10 |
 | 14 | 05, 10 |
-| 15 | 05 |
+| 15 | 03, 05 |
 | 16 | 06, 08, 15 |
-| 17 | 06, 08, 11, 15 |
+| 17 | 06, 08, 10, 11, 15 |
 | 18 | 08, 13, 15 |
 | 19 | 06, 08, 11, 15 |
 | 20 | 08, 14, 15 |
@@ -105,13 +107,13 @@ but the issue text pre-slices internal steps).
 | 26 | 06, 21, 24, 25 |
 | 27 | 22, 26 |
 | 28 | 05, 21 |
-| 29 | 06, 21 |
-| 30 | 21 |
-| 31 | 07, 28–30 |
+| 29 | 06, 21, 22 |
+| 30 | 21, 22 |
+| 31 | 07, 16–20, 26, 28–30 |
 | 32 | 21, 31 |
 | 33 | 22, 31 |
 | 34 | 01, 04 |
-| 35 | 21, 34 |
+| 35 | 07, 10, 21, 34 |
 | 36 | 28, 29, 35 |
 | 37 | 36 |
 | 38 | — (content from DESIGN §15) |
@@ -168,7 +170,7 @@ but the issue text pre-slices internal steps).
 | §13 Action | 34, 35, 36, 37 |
 | §14.1 JSON | 28 |
 | §14.2–14.3 markdown/wording | 29 |
-| §14.2 terminal | 30 |
+| §14.5 terminal | 30 |
 | §14.4 sanitizer | 06 |
 | §15 security model | 38 (doc), 39 (repo hardening), enforced in 06/26/29/34 |
 | §16 degradation matrix | 10, 21, 22, 31 |

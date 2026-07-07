@@ -8,7 +8,8 @@
 On detection, comparable tools label, comment, or auto-close (peakoss/anti-slop closes
 PRs; Citric-Sheep comments). Every write action amplifies false-positive harm: a human
 contributor publicly tagged as suspected-AI is the worst outcome for an adoption-stage
-tool (documented incidents of bot-driven public shaming exist — research 01 §3.4).
+tool (documented incidents of bot-driven public shaming exist —
+docs/research/01-ai-slop-problem-and-prior-art.md §3 item 4).
 Separately, write actions on fork PRs require privileged triggers
 (`pull_request_target`) whose misuse is the leading GitHub Actions vulnerability class
 (research 02 §1).

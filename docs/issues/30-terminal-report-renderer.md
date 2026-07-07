@@ -62,4 +62,4 @@ npm test -- report/terminal
 
 ## Design References
 
-- DESIGN.md §12.2, §12.5, §14.3, §14.4
+- DESIGN.md §12.2, §12.5, §14.3, §14.4, §14.5
