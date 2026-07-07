@@ -37,6 +37,10 @@ exit-code table is a public CI contract.
    client via `createGithubClient` (10), registry with all built-in signals +
    deferred llm.judge registered (registration module `src/core/signals/index.ts`
    created here if not already — single place that imports 16–20/26).
+   **LLM fail-fast validation** (DESIGN §16): when `llm.enabled` is true after
+   overrides, `getLlmProvider(config.llm.provider)` and
+   `resolveApiKey(config.llm, process.env)` are called once here — either failing →
+   ConfigError, exit 2, before any network scan work.
 4. Error mapping (top-level catch): `ConfigError`/commander usage → 2;
    `TargetNotFoundError`, `RateLimitedError`, `WrongTargetTypeError`, `LlmProviderError`
    escaping to top, network → 3; threshold exceedance → 1 (set by commands); success → 0.
@@ -56,6 +60,8 @@ exit-code table is a public CI contract.
 - [ ] Report on stdout, logs on stderr (piped-run assertion: stdout parses as JSON with logs present on stderr)
 - [ ] Token value never appears in stdout/stderr in any tested path
 - [ ] `--llm` without model exits 2 with message naming `llm.model`
+- [ ] `--llm` with unknown provider id or unset key env exits 2 before any GitHub
+      request (MockAgent asserts zero requests)
 
 ## Validation
 

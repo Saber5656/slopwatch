@@ -25,10 +25,10 @@ application/json` gives more reliable JSON output.
 1. Request: `POST {baseUrl}/v1beta/models/{model}:generateContent` (default baseUrl
    `https://generativelanguage.googleapis.com`; verify current stable API version at
    implementation time, record in code comment); auth header `x-goog-api-key: <key>`;
-   body `{ systemInstruction: {parts: [{text: <system>}]}, contents: [{role: 'user',
-   parts: [{text: <user>}]}], generationConfig: { temperature: 0,
-   responseMimeType: 'application/json', maxOutputTokens: 1024 } }` — prompt strings
-   from the shared builder (26), unmodified.
+   body `{ systemInstruction: {parts: [{text: prompt.system}]}, contents: [{role: 'user',
+   parts: [{text: prompt.user}]}], generationConfig: { temperature: 0,
+   responseMimeType: 'application/json', maxOutputTokens: 1024 } }` — the received
+   `BuiltPrompt` strings pass through unmodified.
 2. Response: `candidates[0].content.parts[]` text concatenation → `JSON.parse` →
    `normalizeJudgeOutput`. Safety-block (`promptFeedback.blockReason` or empty
    candidates) → treat as refusal: corrective retry once, then `LlmProviderError`

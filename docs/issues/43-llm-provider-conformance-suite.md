@@ -35,8 +35,9 @@ providers.
    - HTTP 429 / 5xx → one retry → `LlmProviderError` carrying no response-body content
    - timeout via `AbortSignal` → `LlmProviderError` within `timeoutMs + tolerance`
    - key discipline: error messages/stack contain neither the key nor `Authorization` header value
-   - envelope fidelity: the §10.5 user message arrives at the transport **unmodified**
-     (nonce markers intact — providers must not re-wrap or strip)
+   - envelope fidelity: the `BuiltPrompt` system and user strings arrive at the
+     transport **byte-identical** (nonce markers intact — providers are pure transport
+     and must not re-wrap, strip, or append; DESIGN §10.1)
    - attempt ceiling: total transport calls ≤ 2 in every scenario
 2. Runner design: provider-agnostic via an injected `mockTransport` capture
    (MockAgent for HTTP providers); scenario data shared from `test/conformance/fixtures/`.

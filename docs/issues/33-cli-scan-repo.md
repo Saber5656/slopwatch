@@ -29,8 +29,9 @@ guard protect users from accidental rate-limit burns.
    `bulk scans require a GitHub token (set GITHUB_TOKEN or use --token-env)` (§16 row 1).
 3. Flow: `scanRepo` (22) with progress hook → stderr lines
    `scanned {done}/{total} ({likelyPlus} likely+)` (suppressed by `--quiet`) → render
-   repo report (format rules as in 32) → exit: any `errors[]` and no `--allow-partial`
-   → 3; else threshold check vs **max** result score → 1/0.
+   repo report (format rules as in 32; `--output` echoes `summaryLineRepo` from issue
+   30) → exit: any `errors[]` and no `--allow-partial` → 3; else threshold check vs
+   **max** result score → 1/0.
 4. `--fail-above` with zero results (empty repo) → exit 0 with an empty-report render.
 5. Tests: since-shorthand matrix (`30d`, `007d`, `30x`✗, ISO pass-through, invalid ISO✗);
    token guard; partial-failure exits with/without `--allow-partial`; limit guard

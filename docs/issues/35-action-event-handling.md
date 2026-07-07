@@ -26,7 +26,10 @@ The trust rule B2 (config from default branch, never PR head) and secret handlin
    `core.setSecret` immediately; `llm-api-key` (when set) → `core.setSecret` +
    `process.env[cfg.llm.apiKeyEnv] = value` **after** config resolution determines
    `apiKeyEnv`; parse `fail-above` ('' → null, else int 0–100 → invalid: setFailed
-   usage message); `llm-enabled` strict `'true'|'false'`.
+   usage message); `llm-enabled` strict `'true'|'false'`. LLM fail-fast validation
+   (mirror of issue 31, DESIGN §16): when LLM ends up enabled, provider lookup +
+   `resolveApiKey` run once before the scan — failure → `core.setFailed` with the
+   config-error message.
 2. Event resolution table §13.2 exactly, from `github.context`
    (`@actions/github` dependency): supported events/actions → `{type, number}`;
    `workflow_dispatch`/`schedule` require `target` input matching `/^(pr|issue):\d+$/`;

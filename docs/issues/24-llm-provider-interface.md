@@ -2,13 +2,15 @@
 
 ## Title
 
-Implement LlmProvider interface, registry, and disabled-path semantics
+Implement LlmProvider interface, registry, and output normalization
 
 ## Summary
 
 Implement `src/core/llm/provider.ts`: the provider-agnostic contract from DESIGN §10.1
-(`LlmProvider`, `JudgeInput`, `JudgeOutput`, config types), a provider registry, and
-the zod validation/normalization applied to every provider's output.
+(`LlmProvider`, `BuiltPrompt`, `JudgeInput`, `JudgeOutput`, config types, the
+`LlmProviderError` class), a provider registry, and the zod validation/normalization
+applied to every provider's output. (Disabled/enabled control flow is issue 26's
+concern; this issue only guarantees no provider code runs unless looked up.)
 
 ## Context
 
@@ -23,8 +25,12 @@ Getting the boundary right now is what makes those issues additive.
 ## Detailed Requirements
 
 1. Transcribe DESIGN §10.1 types exactly (`LlmProviderConfig`, `JudgeInput`,
-   `JudgeOutput`, `LlmProvider`); define `ResolvedLlmConfig` = ResolvedConfig['llm']
-   (post-defaults).
+   `JudgeOutput`, `BuiltPrompt`, `LlmProvider` — note `judge(prompt: BuiltPrompt, cfg, deps)`:
+   providers are pure transport and never modify the prompt strings); define
+   `ResolvedLlmConfig` = ResolvedConfig['llm'] (post-defaults). Define
+   `export class LlmProviderError extends Error { constructor(message: string, options?: { cause?: unknown }) }`
+   with the documented rule (file header + tests): the message must never contain key
+   material or response-body content.
 2. `judgeOutputSchema` (zod): `slopLikelihood` coerced number → clamped int 0–100;
    `rationale` string → truncated 500 chars; `flags` array → filtered to the §10.1
    fixed vocabulary (unknown entries **dropped**, not errors); `strict()` — unknown
@@ -43,7 +49,8 @@ Getting the boundary right now is what makes those issues additive.
 
 ## Acceptance Criteria
 
-- [ ] Types compile exactly as in DESIGN §10.1 (field names/kinds identical)
+- [ ] Types compile exactly as in DESIGN §10.1 (field names/kinds identical, incl. `BuiltPrompt`)
+- [ ] `LlmProviderError` exported with the specified shape
 - [ ] `normalizeJudgeOutput`: clamps 150→100 and −3→0; truncates 600-char rationale to
       500; drops unknown flags while keeping known ones; rejects missing slopLikelihood
 - [ ] Registry: register/lookup/duplicate/unknown paths tested; unknown-id error lists ids

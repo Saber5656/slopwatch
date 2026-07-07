@@ -50,7 +50,7 @@ single file under `docs/issues/` whose name starts with that two-digit number.
 | 21 | 21-scan-orchestrator.md | Implement single-target scan orchestrator producing ScanReport | M | 4 |
 | 22 | 22-bulk-scan-orchestrator.md | Implement bulk scan orchestrator producing RepoScanReport | M | 4 |
 | 23 | 23-signal-calibration.md | Build calibration harness and finalize default weights against corpus | M | 4 |
-| 24 | 24-llm-provider-interface.md | Implement LlmProvider interface, registry, and disabled-path semantics | S | 5 |
+| 24 | 24-llm-provider-interface.md | Implement LlmProvider interface, registry, and output normalization | S | 5 |
 | 25 | 25-openai-compatible-adapter.md | Implement openai-compatible provider adapter | M | 5 |
 | 26 | 26-llm-judge-orchestration.md | Implement LLM judge orchestration: prompt envelope, validation, cache, skip semantics | L | 5 |
 | 27 | 27-llm-gray-band-cost-controls.md | Implement gray-band mode and bulk LLM budget controls | S | 5 |

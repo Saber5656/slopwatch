@@ -71,7 +71,10 @@ matters more than volume. Synthetic-only: no real usernames, repos, or copied te
    throws on any invalid fixture (CI catches schema drift). Export
    `fixturesByPattern(entries, tag)` helper for signal tests.
 6. `test/fixtures/corpus/README.md`: authoring rules, the tag vocabulary, the
-   "no real-world text" rule, and how `expectHint` annotates calibration diagnostics.
+   "no real-world text" rule, the banned-phrase rule (fixture bodies must not contain
+   the §14.3 banned phrases `is AI-generated` / `this is a bot` / `written by AI` —
+   the renderer wording-lint test depends on it), and how `expectHint` annotates
+   calibration diagnostics.
 
 ## Acceptance Criteria
 

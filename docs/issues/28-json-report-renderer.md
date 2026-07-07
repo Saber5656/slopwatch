@@ -30,21 +30,24 @@ JSON is the machine contract (G6). Stable key order makes stored reports diffabl
    indent (CLI default), otherwise compact single line.
 2. Output invariants: trailing newline exactly one; no ANSI; numbers as JSON numbers
    (confidence 2-decimal rounding happens at aggregation, not here).
-3. `scripts/generate-schemas.ts`: uses `zod-to-json-schema` (devDependency — allowed;
-   runtime closed-list untouched) to emit `schemas/scan-report.schema.json` and
-   `schemas/repo-scan-report.schema.json` with `$id`
+3. `scripts/generate-schemas.ts`: uses `zod-to-json-schema` (devDependency — permitted
+   by the DESIGN §4.3 dev-dependency rule; runtime closed list untouched) to emit both
+   §14.1 artifacts — `schemas/scan-report.schema.json` and
+   `schemas/repo-scan-report.schema.json` — with `$id`
    `https://github.com/Saber5656/slopwatch/blob/main/schemas/<name>.schema.json`;
    npm script `"schemas": "tsx scripts/generate-schemas.ts"` (add `tsx` devDependency)
    and a CI step (append to issue-04 workflow) `npm run schemas && git diff --exit-code schemas/`.
-4. Tests: snapshot of a full fixture report (pretty + compact); key-order stability
-   (serialize → parse → serialize idempotent); schema files validate the same fixture
-   via `ajv` (devDependency, test-only).
+4. Tests: **two fixtures** — one full `ScanReport`, one full `RepoScanReport` —
+   snapshot each (pretty + compact); key-order stability (serialize → parse →
+   serialize idempotent, both types); each fixture validates against its own generated
+   JSON Schema via `ajv` (devDependency, test-only).
 
 ## Acceptance Criteria
 
-- [ ] Byte-identical output across two runs for the same report (test)
-- [ ] Generated schema files committed and CI-checked for drift
-- [ ] Fixture report validates against the generated JSON Schema with ajv
+- [ ] Byte-identical output across two runs for the same report (test, both report types)
+- [ ] Both generated schema files committed and CI-checked for drift
+- [ ] ScanReport fixture validates against scan-report.schema.json; RepoScanReport
+      fixture against repo-scan-report.schema.json (ajv)
 - [ ] Invalid report object (score 200) throws before serialization
 
 ## Validation

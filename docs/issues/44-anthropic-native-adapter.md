@@ -26,9 +26,9 @@ API's system-prompt field properly.
 1. Request: `POST {baseUrl}/v1/messages` (default baseUrl `https://api.anthropic.com`);
    headers `x-api-key: <key>`, `anthropic-version: <pinned stable version — verify
    current at implementation time and record in code comment>`, `content-type: application/json`;
-   body `{ model, max_tokens: 1024, temperature: 0, system: <system string>,
-   messages: [{role: 'user', content: <user string>}] }` — system/user strings from the
-   shared prompt builder (26), unmodified (conformance envelope-fidelity case).
+   body `{ model, max_tokens: 1024, temperature: 0, system: prompt.system,
+   messages: [{role: 'user', content: prompt.user}] }` — the received `BuiltPrompt`
+   strings pass through unmodified (conformance envelope-fidelity case).
 2. Response: concatenate `content[]` blocks of `type: 'text'` → `JSON.parse` →
    `normalizeJudgeOutput` (24). Refusal/empty content → corrective retry (same §10.2
    semantics: one retry with the corrective suffix), then `LlmProviderError`.
