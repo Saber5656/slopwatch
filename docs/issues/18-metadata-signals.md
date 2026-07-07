@@ -27,15 +27,16 @@ never characterizations).
 2. **`meta.author-history`** (`5`, both): §8.3 verbatim — association ∈
    {FIRST_TIME_CONTRIBUTOR, FIRST_TIMER, NONE} AND `priorItemsInRepo === 0` → 45 else 0;
    `priorItemsInRepo === null` → skip (reason `author history unavailable`). Confidence 0.9.
-3. **`meta.burst-activity`** (`7`, both): §8.3 verbatim (≥5→85, 3–4→55, 2→25; account
-   <1h old at item creation → max(score,70) — compute from `accountAgeDays` fraction? No:
-   requires `createdAt − accountCreated`; use `accountAgeDays === 0` as the proxy and
-   document it). `recentItemsInRepo24h === null` → skip (reason `search quota unavailable`).
-   Confidence 0.85.
+3. **`meta.burst-activity`** (`7`, both): §8.3 verbatim (≥5→85, 3–4→55, 2→25). The
+   <1h sub-rule is exact: `Date(target.createdAt) − Date(author.accountCreatedAt) < 3_600_000 ms`
+   → max(score, 70); when `accountCreatedAt` is null the sub-rule is skipped while the
+   count rule still applies. `recentItemsInRepo24h === null` → skip (reason
+   `search quota unavailable`). Confidence 0.85.
 4. **`meta.profile-emptiness`** (`2`, both): followers 0 AND publicRepos ≤1 → 50 else 0;
    nulls → skip. Confidence 0.6.
-5. Bot authors (`type: 'Bot'`): all four skip (reason `bot author`) — allowlisting is
-   the orchestrator's job, but metadata heuristics on bots are meaningless noise.
+5. Bot authors (`type: 'Bot'`): all four skip (reason `bot author`) per the shared
+   metadata rule in DESIGN §8.3 — allowlisting remains the orchestrator's job; this
+   rule only prevents meaningless metadata scoring of bots.
 6. Evidence examples (binding tone): `account created 3 days ago`;
    `5 items opened in this repo in the last 24h`; `no prior activity in this repo`.
 7. Tests: table-driven maps, every null→skip path, bot skip, corpus smoke (burst-author

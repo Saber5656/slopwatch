@@ -26,14 +26,25 @@ the deferred-signal hook (issues 26/27) — this issue wires the hook, not the L
 
 1. Export:
    ```ts
-   export interface ScanDeps { client: GithubClient; registry: SignalRegistry;
-     config: ResolvedConfig; logger: Logger; now: () => Date; }
+   export interface RepoMeta { description: string | null; defaultBranch: string; }
+   export interface ScanScope {
+     siblingsDigest: SiblingDigest[];
+     bulk?: { index: number; total: number };   // set by issue 22
+   }
+   export interface ScanDeps {
+     client: GithubClient; registry: SignalRegistry;
+     config: ResolvedConfig; logger: Logger; now: () => Date;
+     repoMetaCache?: Map<string, RepoMeta>;     // key "owner/name"; bulk scans share one
+   }
    export async function scanTarget(deps: ScanDeps,
      ref: { type: TargetType; repo: RepoRef; number: number },
      scanScope?: ScanScope): Promise<ScanReport>
    ```
 2. Pipeline order (each step timed into `durationMs` total):
-   a. fetch repo meta (default branch, description) — 1 budget unit, cached per repo in deps
+   a. fetch repo meta (`RepoMeta` via `GET /repos/{o}/{r}`) — consulted from
+      `deps.repoMetaCache` first, stored on fetch; repo meta is **mandatory input**
+      (used by signals and config), so its fetch failure is a target-level execution
+      error (DESIGN §16 row), not a skip; not budget-guarded (target-core class)
    b. fetch target (11/12) with `TruncationSink` collecting `limits.truncations`
    c. **allowlist check** (§11.2): author login in `allowlist.users` (exact,
       case-insensitive) or any label in `allowlist.labels` → short-circuit report:
@@ -42,12 +53,16 @@ the deferred-signal hook (issues 26/27) — this issue wires the hook, not the L
    d. enrich author context (13), fetch templates (17's fetcher) — budget-guarded
    e. build `SignalContext` (scanScope passed through when provided)
    f. `registry.evaluateAll(ctx)` → heuristic results
-   g. run deferred signals via the issue-08 hook, passing the interim aggregate
-      (hook signature: `(interim: {score, verdict}) => Promise<SignalResult[]>`);
-      no deferred registrations → no-op
-   h. final `aggregate()` over heuristic + deferred results; assemble `ScanReport`
-      (`llm` block: `{enabled: config.llm.enabled}` — provider/model/skippedReason
-      filled by issue 26's deferred signal through a typed side-channel on its result)
+   g. run deferred signals via `registry.evaluateDeferred(ctx, interim)` (issue 08),
+      where `interim = {score, verdict}` from an `aggregate()` pass over the heuristic
+      results; no deferred registrations → returns `[]` (no-op)
+   h. final `aggregate()` over heuristic + deferred results; assemble `ScanReport`.
+      The `llm` report block is derived without any side-channel:
+      `enabled = config.llm.enabled`; when enabled, `provider = config.llm.provider`
+      and `model = config.llm.model` (they are config values); `skippedReason` = the
+      `skipped.reason` of the `llm.judge` entry in the results when present.
+      When the aggregate reports `activeCount === 0`, append `no-active-signals` to
+      `limits.truncations` (DESIGN §9.1 edge case)
 3. `generatedAt` from `deps.now()`; `tool.version` from `__VERSION__`. Report must pass
    `assertScanReport` (self-check in dev/test builds only, `process.env.NODE_ENV !== 'production'`).
 4. Error semantics (§16): target fetch errors propagate typed
@@ -64,6 +79,8 @@ the deferred-signal hook (issues 26/27) — this issue wires the hook, not the L
 
 - [ ] End-to-end MockAgent scan (PR and issue) returns schema-valid reports
 - [ ] Allowlist short-circuit exactly as specified (including truncations tag format)
+- [ ] All-signals-disabled config produces score 0 / `uncertain` / confidence 0 with
+      `no-active-signals` recorded in `limits.truncations` (test)
 - [ ] Signals list contains every applicable enabled signal (skipped included), none omitted
 - [ ] Typed errors propagate; optional-data failure keeps the scan alive
 - [ ] Coverage thresholds active and met (`npm test -- --coverage` gates ≥85% lines on src/core)

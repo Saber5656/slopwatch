@@ -16,15 +16,16 @@ no file/diff handling.
 
 ## Scope
 
-- `src/core/github/fetchIssue.ts`, fixtures, tests
+- `src/core/github/fetchIssue.ts`, fixtures, tests (imports `src/core/util/text.ts`
+  created by issue 11 — no helper files are created or modified here)
 
 ## Detailed Requirements
 
 1. `fetchIssue(client, repo, number, caps, out): Promise<IssueTarget>` calling
    `GET /repos/{o}/{r}/issues/{n}`.
-2. Reuse the shared normalization helpers from issue 11 (extract them to
-   `src/core/util/text.ts` in that issue or this one — single implementation, no copy):
-   body rules §7.4/§7.5, title cap, label name extraction.
+2. Reuse the shared normalization helpers from `src/core/util/text.ts` (created by
+   issue 11; single implementation, no copy): body rules §7.4/§7.5, title cap, label
+   name extraction.
 3. Guard (§7.5): payload containing a `pull_request` key → throw
    `WrongTargetTypeError('targetRef refers to a pull request; use scan pr')`.
 4. `AuthorContext` skeleton as in issue 11 (nulls + association).
@@ -47,7 +48,7 @@ npm test -- fetchIssue
 
 ## Dependencies
 
-- Blocked by: docs/issues/05, 10 (and 11 for shared helpers)
+- Blocked by: docs/issues/05, 10, 11
 
 ## Non-goals
 

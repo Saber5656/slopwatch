@@ -45,8 +45,9 @@ This is the security-critical seam where attacker-controlled text meets the LLM
      from `crypto.randomBytes(8).toString('hex')`; success → score = slopLikelihood,
      confidence 0.85, evidence `[ {summary: 'LLM judge (model …): …rationale (sanitized)'},
      {summary: 'flags: a, b'} ]`; any `LlmProviderError`/throw → skipped
-     `llm error: <message>`; result carries `{provider, model}` for the report's `llm`
-     block (side-channel agreed in issue 21)
+     `llm error: <message>` (sanitized/capped by the registry per issue 08). No
+     side-channel: the report's `llm` block is derived by the orchestrator from config
+     values plus this signal's `skipped.reason` (issue 21 requirement 2h)
    - in-run cache: `Map<sha256(provider|model|PROMPT_VERSION|title|body|diffDigest), JudgeOutput>`
      checked before provider call (§10.3)
 3. Tests:

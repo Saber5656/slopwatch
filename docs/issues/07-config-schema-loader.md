@@ -24,33 +24,46 @@ body (issue 35), so loading from a string must be first-class.
 ## Detailed Requirements
 
 1. `schema.ts`: zod schema exactly matching DESIGN §11.2 (keys, defaults, types),
-   `strict()` at every object level. Signal override map keys validated against a
-   `knownSignalIds: readonly string[]` parameter (injected, so the config package does
-   not import signal implementations); unknown id → issue-listing error. Thresholds
-   refinement: `0 < uncertain < likely < veryLikely <= 100`. `llm.model` refinement:
-   non-empty when `llm.enabled === true`. Export `ResolvedConfig` (all defaults applied)
-   and `defaultConfig`.
+   `strict()` at every object level **except** `signals.<id>.options`, which is
+   `z.record(z.unknown()).optional()` — options are intentionally free-form here and
+   validated later by each signal's own options schema at registry setup (DESIGN §11.2).
+   Signal override map keys validated against a `knownSignalIds: readonly string[]`
+   parameter (injected, so the config package does not import signal implementations);
+   unknown id → issue-listing error. Thresholds refinement:
+   `0 < uncertain < likely < veryLikely <= 100`. `llm.model` refinement: non-empty when
+   `llm.enabled === true`. Export `ResolvedConfig` (all defaults applied) and `defaultConfig`.
 2. `load.ts` exports:
    - `parseConfig(source: string, origin: string, knownSignalIds): ResolvedConfig` —
-     YAML 1.2 parse (`yaml` package), size guard 64 KiB, zod parse; errors throw
-     `ConfigError` with message `config error at <dot.path>: <detail> (<origin>)`
+     YAML 1.2 parse (`yaml` package), size guard `Buffer.byteLength(source, 'utf8') <= 65536`
+     (bytes, not chars — multibyte YAML must not bypass the cap), zod parse; errors
+     throw `ConfigError` with message `config error at <dot.path>: <detail> (<origin>)`
    - `discoverConfigPath(cwd, explicitPath?): string | null` — order per DESIGN §11.2:
-     explicit → `$SLOPWATCH_CONFIG` → `.github/slopwatch.yml` → `slopwatch.yml`
-   - `loadConfig({ cwd, explicitPath?, overrides? }): ResolvedConfig` — file (or
-     defaults when none found) then applies programmatic `overrides` (deep partial,
-     used by CLI flags/Action inputs) with overrides winning
+     explicit → `$SLOPWATCH_CONFIG` → `.github/slopwatch.yml` → `slopwatch.yml`.
+     **Fail-closed rule**: when `explicitPath` or `$SLOPWATCH_CONFIG` is set but the
+     file does not exist → `ConfigError` (the operator named a config; silently
+     defaulting would mask it). Only discovery-location misses fall through to defaults.
+   - `loadConfig({ cwd, explicitPath?, overrides?, knownSignalIds }): ResolvedConfig` —
+     parse file (or defaults when discovery finds none), deep-merge programmatic
+     `overrides` (deep partial, used by CLI flags/Action inputs) with overrides winning,
+     then **re-run the full schema parse on the merged object** so overrides cannot
+     bypass threshold ordering, strict keys, signal-id, or `llm.model` validation
 3. `ConfigError` class carries `exitCode = 2`.
 4. Tests: default load (no file) equals `defaultConfig`; each invalid case from AC;
-   precedence (file sets weight 5, override sets 9 → 9); `$SLOPWATCH_CONFIG` honored;
-   64 KiB+1 rejected.
+   precedence (file sets weight 5, override sets 9 → 9); invalid override rejected
+   post-merge (override sets `thresholds.likely: 10` under default uncertain 25 → error);
+   `$SLOPWATCH_CONFIG` honored; `$SLOPWATCH_CONFIG` pointing to a missing file → error;
+   65 537-byte config rejected (multibyte content measured in bytes);
+   `signals.<id>.options` with arbitrary keys accepted at this layer.
 
 ## Acceptance Criteria
 
 - [ ] Valid example from DESIGN §11.2 parses to expected `ResolvedConfig`
 - [ ] Rejections with path-accurate messages for: unknown top-level key, unknown signal id,
       `thresholds: {likely: 20, uncertain: 30}`, `llm.enabled: true` with empty model,
-      non-integer weight, config > 64 KiB
-- [ ] `loadConfig` never touches the network; missing file is not an error
+      non-integer weight, config > 64 KiB (byte-measured)
+- [ ] Post-merge re-validation rejects invalid overrides (test present)
+- [ ] `loadConfig` never touches the network; discovery miss → defaults; explicit
+      path/env miss → `ConfigError`
 - [ ] `yaml` and `zod` are the only runtime deps used
 
 ## Validation

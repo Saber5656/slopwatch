@@ -43,8 +43,8 @@ outputs are identical. Golden tests lock the behavior (§17).
 
 - [ ] All golden tests pass with exact expected values
 - [ ] Pure functions: no imports besides types; no Date/random/IO
-- [ ] Property test: score always within [min(sᵢ), max(sᵢ)] of active signals; verdict
-      monotone in score
+- [ ] Property test (preconditioned on `activeCount > 0`): score always within
+      [min(sᵢ), max(sᵢ)] of active signals; verdict monotone in score
 
 ## Validation
 
@@ -54,7 +54,7 @@ npm test -- scoring
 
 ## Dependencies
 
-- Blocked by: docs/issues/05, 08 (types only)
+- Blocked by: docs/issues/05, 07 (`ResolvedConfig['thresholds']` type), 08 (types only)
 
 ## Non-goals
 

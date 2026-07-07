@@ -23,13 +23,18 @@ small patch-parsing utility.
 
 ## Detailed Requirements
 
-1. **`diff/util.ts`**:
-   - `addedLines(patch): string[]` — lines starting `+` excluding `+++` headers
-   - `isDocPath(path)` per §8.3 (`\.(md|rst|txt)$` or `docs?/` component)
-   - `isTestPath(path)` (shared with issue 17 — extract to one place)
-   - `commentPrefixes` heuristic per §8.3 (`// # /* * <!-- --` after trim) with a
-     conservative language gate by extension (`.ts .js .go .rs .java .c .h .cpp .py .rb .sh .yml .yaml .md .html`)
-   - `isWhitespaceOnlyChange(patch)` — every +/− line pair differs only in whitespace
+1. **`diff/util.ts`** (path predicates `isDocPath`/`isTestPath` are imported from
+   `src/core/util/paths.ts`, created by issue 17 — single implementation):
+   - `addedLines(patch): string[]` / `removedLines(patch): string[]` — lines starting
+     `+`/`-` excluding `+++`/`---` headers
+   - comment-line detection per language family (conservative mapping; a line is a
+     comment iff its trimmed form starts with a prefix allowed for the extension):
+     `//`, `/*`, `*` → `.ts .js .go .rs .java .c .h .cpp`; `#` → `.py .rb .sh .yml .yaml`;
+     `<!--` → `.md .html`; extensions outside the mapping → no comment detection
+     (never guess)
+   - `isWhitespaceOnlyChange(patch): boolean` — concatenate all added lines and all
+     removed lines separately, strip ALL whitespace from each aggregate, compare for
+     equality (no hunk pairing; deterministic on any unified diff shape)
 2. **`diff.doc-only-cosmetic`** (`6`): classification + the two §8.3 patterns with exact
    scores (75 claim-mismatch doc-only; 65 typo-swarm ≥5 files ≤3 line changes each).
    Claims regex per §8.3. Confidence 0.8 / 0.5 when `filesTruncated`.
@@ -41,18 +46,27 @@ small patch-parsing utility.
 5. **`diff.scattershot-files`** (`4`): §8.3 verbatim (≥8 files ≥4 top-level dirs, mean
    churn <6 → 55; ≥12 files ≥6 dirs → 75). Top-level dir = first path segment (root
    files count as dir `.`). Confidence 0.8.
-6. All: `patch: null` files participate in path/count metrics but not line metrics;
-   when >50% of files have null patches, line-based signals (3,4) reduce confidence to 0.4.
-7. Tests: handcrafted patches per pattern + corpus smoke (doc-only slop fixture ≥60 on
-   doc-only-cosmetic; terse legit fix ≤20 on all four; comment-heavy legit codebase case
-   documented as accepted-FP boundary in a test comment).
+6. All: apply the shared diff rule from DESIGN §8.3 — `patch: null` files participate
+   in path/count metrics only and are never classified cosmetic/comment-only
+   (line evidence "not verifiable" is conservative); when >50% of files have null
+   patches, line-based detections reduce confidence to 0.4 as specified there.
+7. Tests: handcrafted patches per pattern + tag-based corpus smoke via
+   `fixturesByPattern`: `doc-typo-swarm` ≥60 on doc-only-cosmetic, `scattershot` ≥55 on
+   scattershot-files, `narrative-comments` ≥60 on generated-comment-density,
+   `checklist-no-tests` diff shape feeding body-diff-mismatch ≥40; every legit fixture
+   ≤20 on all four. The known comment-heavy-codebase FP boundary is a documented
+   limitation (code comment in `generatedCommentDensity.ts`), not a test gate.
 
 ## Acceptance Criteria
 
 - [ ] All four score maps reproduce §8.3 anchors (table-driven)
 - [ ] Patch parsing never throws on malformed/binary/null patches (fuzz-ish test with garbage strings)
+- [ ] `isWhitespaceOnlyChange` verified on: reindent-only hunk (true), reflowed-text
+      hunk (false), add-only hunk (false)
+- [ ] Comment detection applies only mapped prefixes per extension (a `#` line in a
+      `.ts` patch is NOT a comment — test)
 - [ ] Truncation reduces confidence as specified (both `filesTruncated` and >50% null-patch cases)
-- [ ] Corpus FP guards pass
+- [ ] Tag-based corpus guards pass (per requirement 7)
 
 ## Validation
 
@@ -62,7 +76,7 @@ npm test -- signals/diff
 
 ## Dependencies
 
-- Blocked by: docs/issues/06, 08, 11, 15
+- Blocked by: docs/issues/06, 08, 11, 15, 17 (`src/core/util/paths.ts`)
 
 ## Non-goals
 

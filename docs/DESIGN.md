@@ -125,14 +125,14 @@ calibrated signal weights, msw/undici mocking ergonomics under vitest.
 │   │   ├── signals/duplication/*.ts
 │   │   ├── scoring/{aggregate.ts,verdict.ts}
 │   │   ├── llm/{provider.ts,openaiCompatible.ts,prompt.ts,judge.ts}
-│   │   ├── report/{json.ts,markdown.ts,terminal.ts,sanitize.ts}
+│   │   ├── report/{schema.ts,json.ts,markdown.ts,terminal.ts,sanitize.ts}
 │   │   └── util/{text.ts,limits.ts,redact.ts}
 │   ├── cli/{index.ts}
 │   ├── cli/commands/{scanPr.ts,scanIssue.ts,scanRepo.ts}
 │   └── action/{main.ts,inputs.ts,summary.ts}
 ├── dist/                       # committed bundles (dist-check enforced; §18.2)
 ├── test/
-│   ├── fixtures/api/*.json     # recorded/synthetic REST payloads
+│   ├── fixtures/api/**/*.json  # recorded/synthetic REST payloads (per-endpoint subdirs)
 │   ├── fixtures/corpus/{slop,legit}/*.json
 │   └── **/*.test.ts
 └── docs/ …
@@ -183,7 +183,7 @@ Boundary rules (binding; derived in docs/research/02-github-actions-untrusted-in
 ## 6. Domain model
 
 `src/core/types.ts` (authoritative shapes; zod schemas mirror these in `config/schema.ts`
-and `report/json.ts`):
+and `report/schema.ts`):
 
 ```ts
 export type TargetType = 'pull_request' | 'issue';
@@ -197,7 +197,8 @@ export type AuthorAssociation =
 export interface AuthorContext {
   login: string;
   type: 'User' | 'Bot' | 'Organization';
-  accountAgeDays: number | null;      // null = unavailable (rate limit / suspended)
+  accountCreatedAt: string | null;    // ISO 8601; null = unavailable (rate limit / suspended)
+  accountAgeDays: number | null;      // derived from accountCreatedAt at fetch time
   followers: number | null;
   publicRepos: number | null;
   authorAssociation: AuthorAssociation;
@@ -297,7 +298,9 @@ Invariants:
 
 - All scores integers 0–100. All confidences floats 0–1 with 2-decimal precision in JSON.
 - `signals[]` always contains an entry for every registered+enabled signal applicable
-  to the target type, even when skipped (auditable coverage).
+  to the target type, even when skipped (auditable coverage). Single exception:
+  allowlisted targets (§11.2) short-circuit before evaluation with `signals: []` and an
+  `allowlisted:<user|label>` entry in `limits.truncations`.
 - Report contains no secrets, no full bodies, no raw patches — only capped, sanitized
   excerpts inside `evidence[].excerpt`.
 
@@ -320,12 +323,12 @@ The token value never appears in argv, config, logs, or reports.
 | PR files | `GET /repos/{owner}/{repo}/pulls/{n}/files` (paginated, per_page=100) | §7.4 |
 | Issue core | `GET /repos/{owner}/{repo}/issues/{n}` | §7.5 |
 | Author profile | `GET /users/{login}` | fetchAuthorContext |
-| Author repo history | `GET /search/issues?q=repo:{owner}/{repo}+author:{login}` (+`created:>{now-24h}` variant) | fetchAuthorContext; optional, budgeted |
-| Bulk PRs | `GET /repos/{owner}/{repo}/pulls?state=open` (paginated) | listTargets |
-| Bulk issues | `GET /repos/{owner}/{repo}/issues?state=open` (paginated; filter out PRs via `pull_request` key) | listTargets |
+| Author repo history | `GET /search/issues?q=repo:{owner}/{repo}+author:{login}+created:<{target.createdAt}` (earlier items) and `+created:>{now-24h}` (burst variant) | fetchAuthorContext; optional, budgeted |
+| Bulk PRs | `GET /repos/{owner}/{repo}/pulls?state=open&sort=created&direction=desc` (paginated) | listTargets |
+| Bulk issues | `GET /repos/{owner}/{repo}/issues?state=open&sort=created&direction=desc` (paginated; filter out PRs via `pull_request` key) | listTargets |
 | Repo meta | `GET /repos/{owner}/{repo}` | repo context (default branch, description) |
 | Config fetch (Action) | `GET /repos/{owner}/{repo}/contents/{config-path}?ref={default_branch}` — `config-path` Action input, default `.github/slopwatch.yml` (§13.1) | §11.4 |
-| Templates | `GET /repos/{owner}/{repo}/contents/{path}` for `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/` (best-effort) | text.template-noncompliance |
+| Templates | `GET /repos/{owner}/{repo}/contents/{path}` for the PR template (checked in order: `.github/PULL_REQUEST_TEMPLATE.md`, `PULL_REQUEST_TEMPLATE.md`, `docs/PULL_REQUEST_TEMPLATE.md`) and `.github/ISSUE_TEMPLATE/` (directory listing + per-file fetch, max 5) — best-effort | text.template-noncompliance |
 
 ### 7.3 Size caps (defaults; configurable via `scan.*`, §11.2)
 
@@ -336,7 +339,7 @@ The token value never appears in argv, config, logs, or reports.
 | `maxPatchCharsPerFile` | 8 000 | truncate patch, `patchTruncated: true` |
 | `maxTotalPatchChars` | 120 000 | drop further patches (`patch: null`) |
 | `maxTitleChars` | 500 | truncate |
-| API requests per target | 10 | skip remaining optional fetches (author history first) |
+| API requests per target (optional data only: author profile/history, templates — never target core/files) | 10 | skip remaining optional fetches (author history first) |
 | Bulk concurrency | 4 targets in flight | fixed; secondary-rate-limit friendly |
 
 ### 7.4 PR normalization rules
@@ -344,7 +347,7 @@ The token value never appears in argv, config, logs, or reports.
 - Body: strip `\r`, collapse >2 consecutive blank lines, cap per §7.3.
 - HTML comments (`<!-- -->`) are **retained** (template placeholder detection needs them)
   but stripped from any displayed excerpt.
-- `linkedIssueNumbers`: regex `(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d{1,7})\b` over the raw body.
+- `linkedIssueNumbers`: regex `/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d{1,7})\b/gi` over the raw body.
 - `isFromFork`: `head.repo.full_name !== base.repo.full_name` (head.repo may be null → treat as fork).
 
 ### 7.5 Issue normalization
@@ -464,6 +467,10 @@ and common doc hosts configured in `options.allowedHosts`). ≥3/100 → 70; any
 or tracking-parameter link → +20; crypto/promo keyword adjacency → +10 (cap 100).
 Confidence 0.9. Applies to both; primary defense for issue spam.
 
+Shared metadata rule: all four metadata signals skip with reason `bot author` when
+`author.type === 'Bot'` (metadata heuristics are meaningless noise for bots; bot
+handling belongs to the allowlist, §11.2).
+
 **`meta.account-age`** — `accountAgeDays`: <7 → 80; <30 → 55; <90 → 30; else 0.
 Confidence 0.95; skip when null. FP note: genuinely new humans exist — never render
 this signal alone as a verdict (§14.3 wording rules).
@@ -473,8 +480,9 @@ AND `priorItemsInRepo === 0` → 45; association CONTRIBUTOR+ or prior items > 0
 Confidence 0.9 (0 when data null → skip).
 
 **`meta.burst-activity`** — `recentItemsInRepo24h`: ≥5 → 85; 3–4 → 55; 2 → 25.
-Additionally if `createdAt − accountCreated < 1h` → max(score, 70). Skip when search
-quota unavailable. Confidence 0.85.
+Additionally if `target.createdAt − author.accountCreatedAt < 1h` → max(score, 70)
+(both fields ISO strings; when `accountCreatedAt` is null this sub-rule is skipped,
+the count rule still applies). Skip when search quota unavailable. Confidence 0.85.
 
 **`meta.profile-emptiness`** — followers=0 AND publicRepos≤1 → 50 else 0.
 Confidence 0.6. Deliberately weight 2: tie-breaker only.
@@ -500,6 +508,12 @@ Confidence 0.7. FP note: some codebases mandate heavy comments; moderate weight.
 
 **`diff.scattershot-files`** — ≥8 files across ≥4 top-level directories with mean
 |additions+deletions| per file < 6 → 55; ≥12 files ≥6 dirs → 75. Confidence 0.8.
+
+Shared diff rule: files with `patch: null` participate in path/count metrics only;
+line-evidence checks treat them as "not verifiable" (conservative: a null-patch file is
+never classified cosmetic/comment-only). When >50% of a PR's files carry `patch: null`,
+the line-based signals (`generated-comment-density`, and the line-evidence detections
+inside `doc-only-cosmetic`/`body-diff-mismatch`) reduce confidence to 0.4.
 
 ### 8.4 Signal: `dup.near-duplicate-in-scan`
 
@@ -702,6 +716,7 @@ allowlist:
   labels: []                                    # signals not run; report notes 'allowlisted'
 scan:                            # §7.3 caps
   maxBodyChars: 20000
+  maxTitleChars: 500
   maxFiles: 200
   maxPatchCharsPerFile: 8000
   maxTotalPatchChars: 120000
@@ -923,6 +938,7 @@ config comments; disabled by default; no telemetry of any kind in v1 (G2, §2.2)
 | No GitHub token | single-target: proceed unauthenticated + stderr warning; bulk: exit 2 | warning / config error |
 | 403 rate limit mid-scan | retry w/ backoff (plugin, max 3); optional data → skip signals; target data → target error | `skipped.reason`, bulk `errors[]` |
 | 404 target | that target errors | exit 3 (single) / `errors[]` (bulk) |
+| Repo meta fetch fails (404/rate limit) | execution error — repo meta is mandatory input | exit 3 (single) / `errors[]` (bulk) |
 | Invalid config | fail fast before any network | exit 2, zod-formatted path message |
 | LLM error/timeout/refusal | signal skipped, scan continues | `llm.skippedReason` |
 | Truncations | proceed, record | `limits.truncations`, confidence reductions per signal spec |

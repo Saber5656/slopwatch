@@ -41,13 +41,15 @@ the release pipeline (40) exists.
 
 - [ ] Dependabot opens grouped PRs (observed after merge or config-validated via schema)
 - [ ] CodeQL runs green on a PR and appears in the Security tab
-- [ ] Pinning audit: `grep -rEn "uses:.*@(v[0-9]+|main|master)\b" .github/workflows/` → empty
+- [ ] Pinning audit: every `uses:` line carries a full 40-hex commit SHA — the negative
+      grep in Validation returns nothing (rejects tags, branches, and short SHAs alike)
 - [ ] Settings checklist complete, each item marked owner-action with rationale
 
 ## Validation
 
 ```bash
-grep -rEn "uses:.*@[0-9a-f]{40}" .github/workflows/ | wc -l   # equals total uses count
+# pinning audit (empty output = pass)
+grep -hE '^\s*(-\s*)?uses:' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}(\s+#.*)?$' || echo PINNING-OK
 gh api repos/{owner}/{repo}/code-scanning/analyses | head    # after first CodeQL run
 ```
 

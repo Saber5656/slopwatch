@@ -22,11 +22,14 @@ day one but do not gate v1.
 
 ## 2. Issue list in recommended execution order
 
+Reference convention: `docs/issues/NN` in any planning or issue document denotes the
+single file under `docs/issues/` whose name starts with that two-digit number.
+
 | # | File | Title (GitHub) | Size | Wave |
 |---|---|---|---|---|
 | 01 | 01-repo-scaffold.md | Scaffold repository: package.json, tsconfig, tsup, layout, LICENSE | M | 0 |
 | 02 | 02-lint-format-toolchain.md | Add ESLint (flat config) + Prettier with npm scripts | S | 0 |
-| 03 | 03-test-infrastructure.md | Set up vitest, coverage gate, undici MockAgent helper, fixture conventions | M | 0 |
+| 03 | 03-test-infrastructure.md | Set up vitest, coverage reporting, undici MockAgent helper, fixture conventions | M | 0 |
 | 04 | 04-ci-workflow.md | Add hardened CI workflow (lint, typecheck, test, build) | S | 0 |
 | 05 | 05-core-domain-types.md | Implement core domain types and report zod schemas | M | 1 |
 | 06 | 06-excerpt-sanitizer.md | Implement excerpt sanitizer and secret redaction (`report/sanitize.ts`) | M | 1 |
@@ -86,8 +89,8 @@ but the issue text pre-slices internal steps).
 | 05 | 01, 03 |
 | 06 | 01, 03 |
 | 07 | 05 |
-| 08 | 05 |
-| 09 | 05, 08 |
+| 08 | 05, 06, 07 |
+| 09 | 05, 07, 08 |
 | 10 | 01, 03, 07 |
 | 11 | 05, 10 |
 | 12 | 05, 10, 11 |
@@ -97,7 +100,7 @@ but the issue text pre-slices internal steps).
 | 16 | 06, 08, 15 |
 | 17 | 06, 08, 10, 11, 15 |
 | 18 | 08, 13, 15 |
-| 19 | 06, 08, 11, 15 |
+| 19 | 06, 08, 11, 15, 17 |
 | 20 | 08, 14, 15 |
 | 21 | 07, 09, 11, 12, 13, 16–19 |
 | 22 | 14, 20, 21 |
@@ -128,10 +131,10 @@ but the issue text pre-slices internal steps).
 
 | Wave | Issues | Theme | Parallelizable? |
 |---|---|---|---|
-| 0 | 01–04 | Foundation | 02/03 parallel after 01 |
-| 1 | 05–09 | Domain, config, plumbing | 06–09 parallel after 05 |
+| 0 | 01–04 | Foundation | sequential: 01 → 02 → 03 → 04 |
+| 1 | 05–09 | Domain, config, plumbing | 05 → 06/07 parallel → 08 → 09 |
 | 2 | 10–15 | GitHub input layer + corpus | 11–15 parallel after 10 (15 anytime after 05) |
-| 3 | 16–20 | Heuristic signals | fully parallel |
+| 3 | 16–20 | Heuristic signals | 16/17/18/20 parallel; 19 after 17 (`util/paths.ts`) |
 | 4 | 21–23 | Orchestration + calibration | 21 → 22, 23 |
 | 5 | 24–27 | LLM layer | 24 → 25 → 26 → 27 |
 | 6 | 28–30 | Renderers | fully parallel |

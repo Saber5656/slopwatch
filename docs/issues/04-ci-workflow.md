@@ -23,14 +23,23 @@ issue's Validation section relies on.
 ## Detailed Requirements
 
 1. Triggers: `pull_request` (all branches), `push` to `main`.
-2. Top level: `permissions: { contents: read }` and
-   `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }`.
+2. Top level (block style — flow style breaks with `${{ }}`):
+
+   ```yaml
+   permissions:
+     contents: read
+   concurrency:
+     group: ci-${{ github.ref }}
+     cancel-in-progress: true
+   ```
+
 3. Jobs (all `runs-on: ubuntu-latest`):
    - `checks`: matrix `node-version: ['20.x', '24.x']`; steps: checkout → setup-node
-     (with `cache: npm`) → `npm ci` → `npm run lint` → `npm run format:check` →
+     (matrix version, `cache: npm`) → `npm ci` → `npm run lint` → `npm run format:check` →
      `npm run typecheck` → `npm test`.
-   - `build`: Node 20; `npm ci && npm run build`; then a placeholder step
-     `echo "dist-check activates in issue 34"` (the real
+   - `build`: steps: checkout → setup-node (`node-version: '20.x'`, `cache: npm`) →
+     `npm ci` → `npm run build` → placeholder step
+     `run: echo "dist-check activates in issue 34"` (the real
      `git diff --exit-code dist/` lands with issue 34).
 4. Every `uses:` is pinned to a **full commit SHA** with the version as a trailing
    comment, e.g. `uses: actions/checkout@<full-sha> # v4`. Implementer must look up the
@@ -42,15 +51,20 @@ issue's Validation section relies on.
 - [ ] CI runs on a test PR and all jobs pass
 - [ ] Both Node 20 and Node 24 matrix legs pass
 - [ ] `permissions` and `concurrency` blocks present exactly as specified
-- [ ] Zero `uses:` entries reference mutable tags (audit: `grep -E 'uses:.*@(v|main)' .github/workflows/ci.yml` returns nothing)
+- [ ] Every `uses:` reference is a full 40-hex-char commit SHA — the negative audit
+      below returns nothing (this rejects `@v4`, `@main`, `@master`, `@latest`, and
+      short SHAs alike)
 
 ## Validation
 
 ```bash
 # local approximation
 npm ci && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
-# then open a draft PR and confirm all jobs green
-grep -E 'uses:.*@[0-9a-f]{40}' .github/workflows/ci.yml   # every uses line matches
+# pinning audit: every `uses:` line must carry a full 40-hex SHA (empty output = pass)
+grep -hE '^\s*(-\s*)?uses:' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}(\s+#.*)?$' || echo PINNING-OK
+# remote verification (after pushing the branch):
+gh pr create --draft --title "ci: verify workflow" --body "CI verification" || true
+gh pr checks --watch
 ```
 
 ## Dependencies

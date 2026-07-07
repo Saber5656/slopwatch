@@ -45,9 +45,11 @@ the CLI only maps them.
    e. `results` sorted score desc (stable tiebreak: number asc); `filters` echoed into
       the report; progress hook called after each completion with likely+ count
       (`score >= thresholds.likely`)
-3. LLM budget note: `llm.maxTargetsPerScan` enforcement is issue 27; this issue passes
-   target count context through `ScanScope` (`{ siblingsDigest, bulk: { index, total } }` —
-   extend the type in one place).
+3. LLM budget note: `llm.maxTargetsPerScan` enforcement is issue 27; this issue
+   populates `ScanScope.bulk = { index, total }` (type already defined by issue 21)
+   and constructs sibling refs in the canonical `pr:{number}` / `issue:{number}` form
+   consumed by issue 20. Bulk scans share one `repoMetaCache` across all targets
+   (single repo-meta request per run — interceptor call count asserted).
 4. Tests (MockAgent): 6-target mixed repo scan → sorted results, digests shared
    (duplicate pair detected); one target 404s → 5 results + 1 error; progress hook
    sequence; concurrency ≤4 (in-flight counter asserted); determinism — two runs over
