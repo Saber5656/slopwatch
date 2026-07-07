@@ -14,7 +14,7 @@ the result as deferred signal `llm.judge` with never-fail-the-scan semantics (§
 
 This is the security-critical seam where attacker-controlled text meets the LLM
 (threat T1). Every rule in §10.5 is binding; tests here are security regression tests
-(ISSUE_PLAN §6.4).
+(ISSUE_PLAN §6 item 4).
 
 ## Scope
 
@@ -62,8 +62,9 @@ This is the security-critical seam where attacker-controlled text meets the LLM
      any `LlmProviderError`/throw → skipped
      `llm error: <sanitizeExcerpt(message, {maxLen: 120})>` (sanitize here as well as
      in the registry — defense in depth; provider errors may echo untrusted content).
-     No side-channel: the report's `llm` block is derived by the orchestrator from
-     config values plus this signal's `skipped.reason` (issue 21 requirement 2h)
+     The report's `llm` block is derived by the orchestrator from config values plus
+     this signal's `skipped.reason` (issue 21 requirement 2h) — this signal returns a
+     plain `SignalResult`, nothing more
    - in-run cache: `Map<sha256(provider|model|PROMPT_VERSION|title|body|diffDigest), JudgeOutput>`
      checked before provider call (§10.3)
 3. Tests:
@@ -104,4 +105,4 @@ npm test -- llm/judge llm/prompt
 
 ## Design References
 
-- DESIGN.md §10.1, §10.3, §10.5; §15.2 T1; ISSUE_PLAN §6.4
+- DESIGN.md §10.1, §10.3, §10.5; §15.2 T1; ISSUE_PLAN §6 item 4

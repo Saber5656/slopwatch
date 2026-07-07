@@ -38,8 +38,8 @@ and read-only discipline (B4) are enforced here once for all fetchers.
 4. Request guard hook (`octokit.hook.wrap('request', …)`), enforcing two rules before
    any request leaves the process:
    - method must be exactly `GET` → otherwise throw `WriteAttemptError` (HEAD included
-     in the block; DESIGN §7.2 lists only GET endpoints and ISSUE_PLAN §6.4 requires
-     failing on any non-GET). Unit test proves POST/PATCH/DELETE/HEAD are blocked.
+     in the block; DESIGN §7.2 lists only GET endpoints and ISSUE_PLAN §6 item 4
+     requires failing on any non-GET). Unit test proves POST/PATCH/DELETE/HEAD are blocked.
    - path must match the **endpoint allowlist** — an exported
      `ALLOWED_ENDPOINTS: RegExp[]` covering exactly the DESIGN §7.2 table (pulls, pull
      files, issues, users, search/issues, repo pulls/issues lists, repo meta, contents);

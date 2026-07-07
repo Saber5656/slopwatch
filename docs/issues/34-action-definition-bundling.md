@@ -39,8 +39,7 @@ provably in sync with sources. This issue changes the repo's dist policy from
 3. Commit `dist/` (all three build outputs) — first commit of build artifacts; verify
    `.gitattributes` `linguist-generated` applies.
 4. CI: replace the issue-04 placeholder with
-   `npm run build && git diff --exit-code dist/` in the `build` job (DESIGN §18.2
-   exactly; the `schemas/` drift step belongs to issue 28 and is independent).
+   `npm run build && git diff --exit-code dist/` in the `build` job (DESIGN §18.2 exactly).
 5. Interim `main.ts`: reads `github-token` input via `@actions/core`, calls
    `core.setSecret(token)`, then `core.setFailed('slopwatch action wiring lands in issue 35')`
    — proves the bundle boots under `node20` with the toolkit included.

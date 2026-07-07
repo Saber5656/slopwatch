@@ -57,7 +57,7 @@ the deferred-signal hook (issues 26/27) — this issue wires the hook, not the L
       where `interim = {score, verdict}` from an `aggregate()` pass over the heuristic
       results; no deferred registrations → returns `[]` (no-op)
    h. final `aggregate()` over heuristic + deferred results; assemble `ScanReport`.
-      The `llm` report block is derived without any side-channel:
+      The `llm` report block is derived directly from available data:
       `enabled = config.llm.enabled`; when enabled, `provider = config.llm.provider`
       and `model = config.llm.model` (they are config values); `skippedReason` = the
       `skipped.reason` of the `llm.judge` entry in the results when present.

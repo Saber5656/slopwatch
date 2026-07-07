@@ -20,8 +20,13 @@ name is `@slopwatch/cli` (ADR-006); the product name in code is `slopwatch`.
 - `package.json`, `tsconfig.json`, `tsup.config.ts`, `.gitignore`, `.editorconfig`,
   `.gitattributes`, `LICENSE`
 - Stub source files so the build succeeds: `src/index.ts`, `src/cli/index.ts`,
-  `src/action/main.ts` (each may export/print a placeholder)
-- Directory skeleton of DESIGN.md §4.2 under `src/` and `test/` (empty dirs may hold `.gitkeep`)
+  `src/action/main.ts` (each may export/print a placeholder) — these three are the
+  ONLY source files this issue creates
+- **Directory** skeleton (directories only, each holding a `.gitkeep`; no placeholder
+  source files beyond the three stubs): `src/core`, `src/cli/commands`, `src/action`,
+  `test/fixtures/api`, `test/fixtures/corpus/slop`, `test/fixtures/corpus/legit`,
+  `test/helpers` — deeper `src/core/*` subdirectories are created by the issues that
+  own their modules
 
 ## Detailed Requirements
 
@@ -56,8 +61,19 @@ name is `@slopwatch/cli` (ADR-006); the product name in code is `slopwatch`.
    (committed per ADR-001; keep `dist/` out of git until issue 34 introduces the
    dist-check, i.e. do not commit build output in this issue).
 6. `.gitattributes`: `dist/** linguist-generated=true`.
-7. `LICENSE`: MIT text, `Copyright (c) 2026 Saber5656`.
-8. Commit `package-lock.json`.
+7. `.editorconfig` exact content:
+   ```ini
+   root = true
+
+   [*]
+   charset = utf-8
+   end_of_line = lf
+   insert_final_newline = true
+   indent_style = space
+   indent_size = 2
+   ```
+8. `LICENSE`: MIT text, `Copyright (c) 2026 Saber5656`.
+9. Commit `package-lock.json`.
 
 ## Acceptance Criteria
 
@@ -66,7 +82,9 @@ name is `@slopwatch/cli` (ADR-006); the product name in code is `slopwatch`.
 - [ ] `dist/cli.js` starts with the `#!/usr/bin/env node` banner
 - [ ] `npm run typecheck` passes
 - [ ] `npm pack --dry-run` lists only `dist/**`, `README.md`, `LICENSE`, `package.json`
-- [ ] Directory skeleton matches DESIGN.md §4.2 (src/core/*, src/cli/commands, src/action, test/fixtures)
+- [ ] The seven Scope directories exist (each with `.gitkeep`) and exactly three stub
+      source files are present
+- [ ] `.editorconfig` matches the specified content byte-for-byte
 
 ## Validation
 

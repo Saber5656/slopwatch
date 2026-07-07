@@ -640,8 +640,9 @@ that makes the multi-provider goal executable.
   native ones; only the `response_format` fallback above is openai-compatible-specific):
   max 2 transport attempts total; network/429/5xx → one same-request retry (honor
   `retry-after`, cap 10s); **refusal** — an HTTP-success response whose extracted text
-  is empty (including safety blocks) or fails JSON parsing — → one corrective retry
-  appending `CORRECTIVE_SUFFIX`, then `LlmProviderError`. The exact constant, exported
+  is empty (including safety blocks), fails JSON parsing, or parses to JSON that fails
+  `JudgeOutput` validation — → one corrective retry appending `CORRECTIVE_SUFFIX`,
+  then `LlmProviderError`. The exact constant, exported
   from `llm/provider.ts`:
   `CORRECTIVE_SUFFIX = "Your previous reply was not a single valid JSON object. Reply with exactly one JSON object and nothing else."`
 
