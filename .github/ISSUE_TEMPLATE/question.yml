@@ -1,0 +1,20 @@
+name: Question
+description: Ask a question about slopwatch.
+title: "[Question] "
+labels: [question]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe your goal or use case.
+    validations:
+      required: true
+
+  - type: textarea
+    id: checked
+    attributes:
+      label: What did you already check?
+      description: README, existing issues, docs, etc.
+    validations:
+      required: true

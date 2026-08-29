@@ -1,0 +1,51 @@
+name: Signal proposal
+description: Propose a new slop detection signal.
+title: "[Signal] "
+labels: [signal-proposal]
+body:
+  - type: input
+    id: signal-id
+    attributes:
+      label: Signal ID
+      description: Must match `^(text|meta|diff|dup|llm)\.[a-z0-9-]+$`
+      placeholder: e.g. text.overly-polite-closing
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      description: Which signal family does this belong to?
+      options:
+        - text
+        - meta
+        - diff
+        - dup
+        - llm
+    validations:
+      required: true
+
+  - type: textarea
+    id: detection
+    attributes:
+      label: Detection sketch
+      description: How would the signal be measured? What inputs does it need?
+    validations:
+      required: true
+
+  - type: textarea
+    id: score-map
+    attributes:
+      label: Proposed score map
+      description: What score would 0, mid, and high cases receive?
+    validations:
+      required: true
+
+  - type: textarea
+    id: false-positives
+    attributes:
+      label: False-positive analysis
+      description: When might legitimate contributions trigger this signal? How can the signal avoid or document those cases?
+    validations:
+      required: true
